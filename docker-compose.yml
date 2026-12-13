@@ -18,10 +18,18 @@ services:
     command: ["alembic", "upgrade", "head"]
     environment:
       DB_USER: postgres
+      DBT_PASSWORD: ${DBT_PASSWORD:?Run scripts/configure.py}
       INGEST_PASSWORD: ${INGEST_PASSWORD:?Run scripts/configure.py}
       DB_PASSWORD: ${WAREHOUSE_PASSWORD:?Set WAREHOUSE_PASSWORD}
     depends_on:
       db: {condition: service_healthy}
+  dbt:
+    profiles: ["analytics"]
+    build: ./dbt
+    environment:
+      DBT_ENV_SECRET_PASSWORD: ${DBT_PASSWORD:?Run scripts/configure.py}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
   api:
     build: {context: ., target: runtime}
     environment:

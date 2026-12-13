@@ -22,4 +22,12 @@ Four sales and CRM integration tests passed on a disposable PostgreSQL 18 instan
 
 ## Phase 2 - Excel inventory and combined suite
 
-The developer ran the PostgreSQL 16 Compose suite with revision 0004 and reported 11 passing tests in 2.62 seconds. These include the 96-row inventory replay, distinct date/warehouse/product keys, header rejection, concurrent sales replay and CRM failure recovery. The transcript covers pytest. Hosted CLI replay checks for the default fixtures remain pending. Sales and stock trace to original bytes via batch_id. CRM events trace to response bytes via page_id and then to the pipeline run.
+The developer ran the PostgreSQL 16 Compose suite with revision 0004 and reported 11 passing tests in 2.62 seconds. These include the 96-row inventory replay, distinct date/warehouse/product keys, header rejection, concurrent sales replay and CRM failure recovery. The transcript covers pytest. The hosted integration job passed at commit 3efce2d, including the three CLI replay checks. Sales and stock trace to original bytes via batch_id. CRM events trace to response bytes via page_id and then to the pipeline run.
+
+## Phase 3 - Silver
+
+The developer ran dbt Core 1.9.11 against PostgreSQL with demo verification enabled. Four views and sixteen tests passed in 0.74 seconds. The tests covered sales reconciliation, customer joins, inventory balances and the seeded totals. The image now targets the 1.11 series because the previous build reported deprecation. The local catalog run confirmed dbt Core 1.11.17 and dbt-postgres 1.10.0.
+
+## Phase 3 - Gold
+
+The developer's PostgreSQL output lists all eight Gold tables owned by hub_dbt. The 12 sales lines reconcile to EUR 24,905.36 across four invoices and 87 units. Independent decimal calculations from the ERP file matched all four regions. Available units were 3,446 on 1 January and 2,620 on 2 January 2026. Local dbt docs generation wrote catalog.json and discovered 12 models, 37 tests and 7 sources. The saved build_results.json confirms 12 successful models and 38 passing data tests including the optional demo totals. All three freshness checks passed in sources.json. Hosted artifact verification remains pending.

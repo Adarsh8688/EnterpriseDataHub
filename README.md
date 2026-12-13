@@ -11,7 +11,7 @@ Use Git, Docker Desktop with the Linux engine running (or Docker Engine on Linux
 1. Generate independent random local database credentials. The helper adds any missing credentials to the ignored .env file. On Windows use `py -3.12 scripts/configure.py`. On Linux use `python3.12 scripts/configure.py`.
 2. Run `docker compose --profile test config -q` to validate interpolation and service dependencies.
 3. Run `docker compose up --build --wait api` to initialise the named database volume, apply the migration and wait for API readiness.
-4. Open [API documentation](http://127.0.0.1:58001/docs). GET /health should return alive. GET /ready should return ready and revision 0004. To choose another host port, set HUB_API_PORT in .env before startup. Use `docker compose port api 8000` to see the published address.
+4. Open [API documentation](http://127.0.0.1:58001/docs). GET /health should return alive. GET /ready should return ready and revision 0006. To choose another host port, set HUB_API_PORT in .env before startup. Use `docker compose port api 8000` to see the published address.
 5. Run `docker compose --profile test run --build --rm tests` for the HTTP, database permissions and failure-path tests. Run `docker compose run --rm migrate alembic upgrade head` again to verify migration replay.
 6. Run `docker compose down` when finished. The named database volume persists. Its initial credentials must match .env on restart.
 
@@ -55,6 +55,37 @@ Run `docker compose up --build --wait api` to apply revision 0004. Run `docker c
 
 For an existing workbook, put it in data/samples and pass its container path after inventory, for example `/samples/stock.xlsx`. Use a worksheet named Inventory with the headers snapshot_date, warehouse_id, product_id, on_hand and reserved in that order. The original workbook bytes are retained alongside the batch. A changed workbook creates a new batch. Use synthetic data for this demonstration.
 
+## Phase 3 — first Silver model
+
+Run `python scripts/configure.py` to add the dbt credential, then `docker compose up --build --wait api` to apply migrations through 0006. Load the sample with `docker compose --profile ingestion run --build --rm sales load /samples/erp_sales.csv`. Run `docker compose --profile analytics run --build --rm dbt build --select stg_sales` to create silver.stg_sales and run the checks. The sample has 12 invoice lines worth EUR 24,905.36. Reconciliation checks both Git line-ending variants independently by SHA-256. The staging view includes all raw batches, including synthetic test rows. The sales_lines view keeps the latest batch per invoice line. Gold reporting requires all three feeds.
+
+## Silver customer and inventory checks
+
+After loading the ERP sample, run these from the project directory.
+
+```powershell
+docker compose --profile ingestion run --build --rm crm
+docker compose --profile ingestion run --build --rm inventory
+docker compose --profile analytics run --build --rm dbt build --vars '{verify_demo: true}'
+```
+
+The demo checks 80 current customers, 12 invoice lines worth EUR 24,905.36, and 48 warehouse/product snapshots per date. Available units are 3,446 on 1 January and 2,620 on 2 January 2026. Compare days separately. Stock is a point-in-time balance.
+
+The CRM view picks the highest event ID per customer. This gives current attributes only. File views use the latest ingestion time, batch ID and row number per business key. The demo selects erp_sales.csv and inventory.xlsx via the sales_file and inventory_file variables to exclude random test batches. Choose distinct filenames for different feeds. A byte-identical file first loaded under another name retains its first filename. Use verify_demo only with the bundled data.
+
+## Gold reporting tables
+
+See [data lineage and freshness checks](docs/lineage.md) for a trace from regional revenue to the source records.
+
+The full build above creates four dimensions (customer, product, warehouse and calendar date), two facts and two reporting tables. Join fact_sales to customer, product and date at invoice-line grain. Join fact_inventory to warehouse, product and date at daily warehouse/product grain. Each fact carries its original batch ID and row number. Product IDs come from both feeds. The CRM provides current customer attributes only, so historical revenue uses the latest known region.
+
+Use gold.monthly_sales for invoice counts, units sold and invoiced revenue by calendar month and region. Use gold.daily_stock for on-hand, reserved, available and out-of-stock counts per day and warehouse. Sum stock across warehouses within one date. These tables refresh on a successful dbt build.
+
+```powershell
+docker compose exec db psql -U postgres -d enterprisehub -c "SELECT * FROM gold.monthly_sales ORDER BY month_start, region"
+docker compose exec db psql -U postgres -d enterprisehub -c "SELECT * FROM gold.daily_stock ORDER BY snapshot_date, warehouse_id"
+```
+
 ## Repository setup
 
 Use the project folder as repository root and main as the default branch. From a Git-writable checkout run the following after reviewing the file list. The ignore rules exclude local secrets, environments and bundles.
@@ -79,7 +110,7 @@ The last command requires GitHub CLI authenticated to the intended account with 
 | Local Compose startup, API readiness and live pytest | Healthy on port 58001 at revision 0001. Five tests passed in 0.50 seconds. |
 | Migration replay and restart with the existing volume | Passed in the Phase 1 hosted integration job at commit 2a95939. |
 | Public repository and passing hosted CI | Phase 1 published and hosted integration passed at 2a95939. |
-| Phase 2 ingestion | All 11 local Compose tests passed in 2.62 seconds at revision 0004. Hosted replay checks for all three sources are pending. |
+| Phase 2 ingestion | All 11 local Compose tests passed in 2.62 seconds at revision 0004. [Hosted replay checks passed](https://github.com/Adarsh8688/EnterpriseDataHub/actions/runs/49090903699) at 3efce2d. |
 
 ## Verification record
 

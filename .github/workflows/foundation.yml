@@ -13,6 +13,7 @@ jobs:
           echo "WAREHOUSE_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "STATUS_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "INGEST_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "DBT_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - run: docker compose up --build --wait api
       - run: docker compose --profile test run --build --rm tests
       - name: Check ERP file replay and batch identity
@@ -34,11 +35,30 @@ jobs:
         run: |
           docker compose --profile ingestion run --build --rm -T crm | tail -n 1 | jq -e '.inserted == 80 and .nonempty_pages == 4 and .cursor == 80'
           docker compose --profile ingestion run --rm -T crm --full | tail -n 1 | jq -e '.inserted == 0 and .cursor == 80'
+      - name: Verify ingestion freshness
+        run: docker compose --profile analytics run --build --rm dbt source freshness
+      - name: Build Silver and Gold and reconcile demo totals
+        run: |
+          docker compose --profile analytics run --build --rm dbt build --vars '{verify_demo: true}'
+      - name: Generate the dbt catalog and lineage graph
+        run: |
+          mkdir -p "$RUNNER_TEMP/lineage"
+          docker compose --profile analytics run --name hub-docs dbt docs generate
+          docker cp hub-docs:/project/target/. "$RUNNER_TEMP/lineage/"
+          python3 scripts/prepare_dbt_docs.py "$RUNNER_TEMP/lineage/index.html"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dbt-lineage
+          path: |
+            ${{ runner.temp }}/lineage/index.html
+            ${{ runner.temp }}/lineage/catalog.json
+            ${{ runner.temp }}/lineage/manifest.json
+          if-no-files-found: error
       - run: docker compose run --rm migrate alembic upgrade head
       - name: Verify readiness after restarting with the existing volume
         run: |
           docker compose --profile ingestion down
           docker compose up --wait api
-          curl --fail --silent --show-error http://127.0.0.1:58001/ready | jq -e '.status == "ready" and .revision == "0004"'
+          curl --fail --silent --show-error http://127.0.0.1:58001/ready | jq -e '.status == "ready" and .revision == "0006"'
       - if: always()
         run: docker compose --profile ingestion down --volumes

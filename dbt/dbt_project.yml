@@ -1,0 +1,9 @@
+name: enterprise_datahub
+version: "1.0.0"
+config-version: 2
+profile: enterprise_datahub
+models:
+  enterprise_datahub:
+    gold:
+      +schema: gold
+      +materialized: table
