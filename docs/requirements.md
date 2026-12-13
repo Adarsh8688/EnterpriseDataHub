@@ -36,7 +36,23 @@ The portfolio release extends the same warehouse to procurement, shipments, retu
 
 Administrators configure identities and sources. Engineers run pipelines. Quality analysts investigate quarantine. Business analysts query permitted marts. Managers read dashboards and reports. Auditors inspect authorised evidence. A sensitive retry needs a scoped, expiring, single-use approval tied to its action and requester.
 
-## Delivery gates
+## Engineering priorities and acceptance evidence
+
+All nine components are in scope. Use the same sales and stock workflow across them so every consumer reconciles to the same warehouse figures.
+
+| Priority | Component | Deliverable and acceptance evidence |
+|---|---|---|
+| P0 | SQL and data modelling | Declare invoice-line and daily product/warehouse snapshot grains. Enforce unique keys and dimension relationships. Prove a dimension join preserves the sales total. |
+| P0 | ETL and ingestion | Load ERP CSV, paginated CRM REST and warehouse Excel. Replay a batch and interrupt one load. Verify stable row counts, raw payloads and recoverable checkpoints. |
+| P0 | PostgreSQL and dbt | Implement Silver and Gold models, central KPI SQL, freshness checks and dbt tests. Reconcile monthly regional revenue to the fixture manifest. |
+| P0 | Data quality | Seed duplicates, missing references and invalid quantities. Check rule IDs, quarantine counts and accepted totals against expected outcomes. |
+| P0 | Airflow | Schedule the validated pipeline, observe a deliberate source failure, then recover with traceable task and batch IDs. |
+| P1 | Power BI dashboards | Deliver a Power BI report for sales and inventory. Test date, region and warehouse filters and compare displayed values to Gold queries. |
+| P1 | FastAPI | Keep the existing service checks. Add paginated, authorised analytics and operational routes and test their OpenAPI contract. |
+| P1 | AI SQL Analyst Agent | Return authorised Gold results, bounded SQL, source time and metric provenance. Check benchmark answers against independently computed fixture values. |
+| P1 | Security and testing | Enforce least privilege throughout development, test failure and replay paths in CI, then verify user roles, audited queries and approval controls before release. |
+
+### Phase acceptance
 
 | Phase | Evidence required to advance | Portfolio roles |
 |---|---|---|

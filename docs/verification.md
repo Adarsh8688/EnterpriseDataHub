@@ -9,9 +9,17 @@
 | Python environment | Created a 3.12 virtual environment. pip failed to resolve the package index hostname while installing build dependencies. | Dependencies and pytest execution unverified |
 | Local Compose deployment | Developer PowerShell transcript shows healthy database and API containers. The published readiness endpoint returned ready at revision 0001. | Passed |
 | Container integration tests | After moving the pytest cache to /tmp/pytest-cache, the developer rebuilt the test image and reran the suite against the healthy API. | 5 passed in 0.50 seconds. No warnings reported. |
-| Alembic replay | Developer invoked upgrade head again. The transcript shows container creation and no reported migration error. | Exit code unrecorded. Hosted CI checks replay and restart with the existing volume. |
-| Publication | Git could not create .git in this workspace. GitHub CLI was unavailable. | Public repository and Actions execution pending |
+| Migration replay and restart | The Foundation workflow checks both before reporting success. | Passed at commit 2a95939. |
+| Publication | Developer pushed main and retrieved the GitHub check for 2a95939. The integration job reported completed and success. | Phase 1 accepted. |
 
-## Acceptance procedure
+## Phase 2 — sales CSV
 
-On a machine with a working Docker Linux engine, follow README steps 1–5 from a clean checkout and a fresh project volume. For isolation, set COMPOSE_PROJECT_NAME to a new name before starting. Confirm all tests pass, repeat the upgrade, restart the stack using the existing volume and confirm readiness still reports revision 0001. Push the reviewed foundation to the intended GitHub account and retain the successful Actions run URL with the commit SHA. These are the remaining Phase 1 gates.
+On a disposable native PostgreSQL 18 instance, Alembic upgraded from 0001 to 0002. Two database integration tests passed. Concurrent loads of the same CSV returned one batch and preserved its bytes. A malformed record after the first 500 rows rolled back the entire batch. Migration replay, downgrade to 0001 and re-upgrade succeeded. Python 3.12 source compilation and Compose profile validation passed. The developer then ran the PostgreSQL 16 Compose suite. All 7 tests passed in 0.62 seconds with no reported warnings. The supplied output covers the suite; the two manual sales CLI receipts were not included.
+
+## Phase 2 — CRM REST
+
+Four sales and CRM integration tests passed on a disposable PostgreSQL 18 instance with a live local HTTP fixture. A page returned HTTP 503 on three attempts, the checkpoint stayed unchanged, and the next run recovered all seven test events. Incremental and full replay added zero duplicate events. The 0002-to-0003 upgrade, downgrade and re-upgrade succeeded. The developer ran the PostgreSQL 16 Compose suite at revision 0003. All nine tests passed in 2.49 seconds.
+
+## Phase 2 - Excel inventory and combined suite
+
+The developer ran the PostgreSQL 16 Compose suite with revision 0004 and reported 11 passing tests in 2.62 seconds. These include the 96-row inventory replay, distinct date/warehouse/product keys, header rejection, concurrent sales replay and CRM failure recovery. The transcript covers pytest. Hosted CLI replay checks for the default fixtures remain pending. Sales and stock trace to original bytes via batch_id. CRM events trace to response bytes via page_id and then to the pipeline run.

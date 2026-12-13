@@ -18,6 +18,7 @@ services:
     command: ["alembic", "upgrade", "head"]
     environment:
       DB_USER: postgres
+      INGEST_PASSWORD: ${INGEST_PASSWORD:?Run scripts/configure.py}
       DB_PASSWORD: ${WAREHOUSE_PASSWORD:?Set WAREHOUSE_PASSWORD}
     depends_on:
       db: {condition: service_healthy}
@@ -34,10 +35,55 @@ services:
       interval: 5s
       timeout: 6s
       retries: 12
+  sales:
+    profiles: ["ingestion"]
+    build: {context: ., target: runtime}
+    entrypoint: ["python", "-m", "enterprise_datahub.sales_csv"]
+    environment:
+      DB_USER: hub_ingest
+      DB_PASSWORD: ${INGEST_PASSWORD:?Run scripts/configure.py}
+    volumes:
+      - ./data/samples:/samples:ro
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  inventory:
+    profiles: ["ingestion"]
+    build: {context: ., target: runtime}
+    entrypoint: ["python", "-m", "enterprise_datahub.inventory"]
+    environment:
+      DB_USER: hub_ingest
+      DB_PASSWORD: ${INGEST_PASSWORD:?Run scripts/configure.py}
+    volumes:
+      - ./data/samples:/samples:ro
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  crm-source:
+    profiles: ["ingestion"]
+    build: {context: ., target: runtime}
+    command: ["python", "-m", "enterprise_datahub.crm_fixture"]
+    environment:
+      CRM_EVENT_COUNT: ${CRM_EVENT_COUNT:-80}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/customers?limit=1',timeout=3)"]
+      interval: 3s
+      timeout: 4s
+      retries: 10
+  crm:
+    profiles: ["ingestion"]
+    build: {context: ., target: runtime}
+    entrypoint: ["python", "-m", "enterprise_datahub.crm"]
+    environment:
+      DB_USER: hub_ingest
+      DB_PASSWORD: ${INGEST_PASSWORD:?Run scripts/configure.py}
+      CRM_URL: http://crm-source:8080/customers
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      crm-source: {condition: service_healthy}
   tests:
     profiles: ["test"]
     build: {context: ., target: tests}
     environment:
+      INGEST_PASSWORD: ${INGEST_PASSWORD:?Run scripts/configure.py}
       DB_USER: hub_status
       DB_PASSWORD: ${STATUS_PASSWORD:?Set STATUS_PASSWORD}
     depends_on:
