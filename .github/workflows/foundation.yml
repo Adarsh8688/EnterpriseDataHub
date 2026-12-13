@@ -1,0 +1,24 @@
+name: Foundation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate ephemeral database credentials
+        run: |
+          echo "WAREHOUSE_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "STATUS_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - run: docker compose up --build --wait api
+      - run: docker compose --profile test run --build --rm tests
+      - run: docker compose run --rm migrate alembic upgrade head
+      - name: Verify readiness after restarting with the existing volume
+        run: |
+          docker compose down
+          docker compose up --wait api
+          curl --fail --silent --show-error http://127.0.0.1:58001/ready | jq -e '.status == "ready" and .revision == "0001"'
+      - if: always()
+        run: docker compose down --volumes

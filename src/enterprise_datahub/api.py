@@ -1,0 +1,24 @@
+from fastapi import FastAPI, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from enterprise_datahub.database import engine
+
+app = FastAPI(title="EnterpriseDataHub", version="0.1.0")
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "alive"}
+
+
+@app.get("/ready", responses={503: {"description": "Warehouse unavailable or migration pending"}})
+def ready() -> dict[str, str]:
+    try:
+        with engine().connect() as connection:
+            revision = connection.scalar(text("SELECT version_num FROM public.alembic_version"))
+    except SQLAlchemyError:
+        raise HTTPException(503, detail={"code": "warehouse_unavailable"}) from None
+    if revision != "0001":
+        raise HTTPException(503, detail={"code": "migration_pending"})
+    return {"status": "ready", "revision": revision}
