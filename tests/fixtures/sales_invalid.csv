@@ -1,0 +1,5 @@
+invoice_id,line_number,invoice_date,customer_id,product_id,quantity,unit_price_eur,currency
+QA-01,1,2026-01-01,C-001,P-001,2,10.00,EUR
+QA-02,1,2026-01-01,C-002,P-002,0,10.999,EUR
+QA-03,1,2026-02-29,C-003,P-003,1,5.00,EUR
+QA-04,1,2026-01-02,C-004,P-004,1,8.00,USD

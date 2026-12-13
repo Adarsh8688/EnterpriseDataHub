@@ -53,3 +53,22 @@ payloads. Balance checks skip invalid counts. Empty inputs have no measured rows
 Extra fields are tolerated. The function loads one input into memory and returns
 no payload values. Only payload_object is registered in 0007. Register remaining
 codes before persisting results. No automatic quarantine or pipeline gating yet.
+
+## Phase 4.3 – Reproducible failure cases
+
+Phase 4.2 passed all 18 local Docker tests. Run the new cases with
+docker compose --profile test run --build --rm tests pytest -q tests/test_bad_data.py
+
+These synthetic inputs stay in the test image. Never load them into shared Bronze.
+Sales and inventory exercise the existing parsers. The CRM JSON represents a page
+after event 40 and tests the decoded payload without HTTP or cursor persistence.
+
+| Input | Expected failed keys | Rule failures | Distinct bad records |
+| --- | --- | ---: | ---: |
+| CSV | 2 (quantity and price), 3 (date), 4 (currency) | 4 | 3 |
+| CRM | 42 (customer ID), 43 (region and segment) | 3 | 2 |
+| Excel | 2 (over-reserved), 3 (negative stock), 4 (negative reservation) | 3 | 3 |
+
+Each source contains four rows including valid controls. Only valid integer counts
+enter the stock balance check. For quarantine reporting, count each affected record
+once within its source and batch or page, even when multiple rules flag it.
