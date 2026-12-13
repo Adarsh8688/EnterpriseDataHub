@@ -32,3 +32,24 @@ sample feeds. CI checks the revision. No new Python dependencies are required.
 For German Data Engineer roles, demonstrate how a failed stock check can be traced
 to a specific workbook row after replay. For Analytics Engineer roles, explain why
 a missing observation differs from a perfect score and why rule versions matter.
+
+## Phase 4.2 – Read-only validation
+
+The Phase 4.1 local run passed 13 Python tests, 12 dbt models, 38 data tests
+and three freshness checks. Phase 4.2 adds a separate validation layer.
+Run `docker compose --profile test run --build --rm tests` to test it.
+
+Use validate_input(connection, source, input_id) from enterprise_datahub.quality
+with the ingestion role. Supply a batch ID for files or page ID for CRM.
+Install the quality extra for standalone Python use. The test image includes it.
+
+Version 1 assumes positive EUR invoice amounts with at most two decimal places,
+positive integer quantities, ISO dates, nonblank identifiers and CRM attributes,
+and integer stock counts with reservations no greater than on-hand units.
+Returns, free items and other currencies require a policy decision before enforcement.
+
+Each rule reports its own denominator and failed keys. Field checks skip non-object
+payloads. Balance checks skip invalid counts. Empty inputs have no measured rows.
+Extra fields are tolerated. The function loads one input into memory and returns
+no payload values. Only payload_object is registered in 0007. Register remaining
+codes before persisting results. No automatic quarantine or pipeline gating yet.
