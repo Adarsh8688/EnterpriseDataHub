@@ -1,0 +1,34 @@
+# Quality evidence and recovery
+
+Phase 4.1 introduces the storage contract. No ingestion or dbt filters change.
+
+| Object in platform | Business purpose and grain |
+| --- | --- |
+| quality_rules | One definition per source, code and version. Publish a new version when logic or severity changes. The initial payload_object rule describes the Bronze JSON contract. |
+| quality_results | One measurement per run, rule version and file batch or CRM page. Retry the same key with ON CONFLICT DO NOTHING. Use a new run for revalidation. |
+| quality_incidents | One case per failed result. A null resolved_at means open. |
+| quality_quarantine | One affected Bronze record per incident. A null released_at means held. No copied payloads or customer attributes. |
+| quality_scores | Historical pass percentage per result, calculated as 100 times passed checks divided by checked records. Empty inputs have no score. Multiple rules can fail on the same row, so counts across rules are not distinct bad records. |
+
+A file replay may use an earlier batch. Follow ingestion_batches.run_id to the original load.
+For CSV and Excel, record_key is the Bronze record_number within batch_id.
+For CRM it is event_id within page_id. Follow crm_pages.run_id to the original poll.
+The database checks source consistency and record existence. The validator must choose
+the correct same-source input and reconcile distinct failed keys with failed_count
+in one transaction. Quarantine is currently a register only. No rows are automatically blocked.
+
+hub_ingest can append evidence and set release and resolution times. It cannot change
+rule definitions or result counts. The status and dbt roles receive no new access.
+Keep synthetic tests in a disposable Compose project. The SQL test rolls back its rows,
+but identity sequences can advance. Downgrading 0007 drops quality history.
+Never use downgrade for routine recovery.
+
+## Acceptance
+
+Run the Compose API and test suite on PostgreSQL 16. Confirm readiness reports 0007,
+all tests pass, and the existing dbt build and freshness checks still pass on the
+sample feeds. CI checks the revision. No new Python dependencies are required.
+
+For German Data Engineer roles, demonstrate how a failed stock check can be traced
+to a specific workbook row after replay. For Analytics Engineer roles, explain why
+a missing observation differs from a perfect score and why rule versions matter.

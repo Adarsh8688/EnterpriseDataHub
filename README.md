@@ -11,7 +11,7 @@ Use Git, Docker Desktop with the Linux engine running (or Docker Engine on Linux
 1. Generate independent random local database credentials. The helper adds any missing credentials to the ignored .env file. On Windows use `py -3.12 scripts/configure.py`. On Linux use `python3.12 scripts/configure.py`.
 2. Run `docker compose --profile test config -q` to validate interpolation and service dependencies.
 3. Run `docker compose up --build --wait api` to initialise the named database volume, apply the migration and wait for API readiness.
-4. Open [API documentation](http://127.0.0.1:58001/docs). GET /health should return alive. GET /ready should return ready and revision 0006. To choose another host port, set HUB_API_PORT in .env before startup. Use `docker compose port api 8000` to see the published address.
+4. Open [API documentation](http://127.0.0.1:58001/docs). GET /health should return alive. GET /ready should return ready and revision 0007. To choose another host port, set HUB_API_PORT in .env before startup. Use `docker compose port api 8000` to see the published address.
 5. Run `docker compose --profile test run --build --rm tests` for the HTTP, database permissions and failure-path tests. Run `docker compose run --rm migrate alembic upgrade head` again to verify migration replay.
 6. Run `docker compose down` when finished. The named database volume persists. Its initial credentials must match .env on restart.
 
@@ -57,7 +57,7 @@ For an existing workbook, put it in data/samples and pass its container path aft
 
 ## Phase 3 — first Silver model
 
-Run `python scripts/configure.py` to add the dbt credential, then `docker compose up --build --wait api` to apply migrations through 0006. Load the sample with `docker compose --profile ingestion run --build --rm sales load /samples/erp_sales.csv`. Run `docker compose --profile analytics run --build --rm dbt build --select stg_sales` to create silver.stg_sales and run the checks. The sample has 12 invoice lines worth EUR 24,905.36. Reconciliation checks both Git line-ending variants independently by SHA-256. The staging view includes all raw batches, including synthetic test rows. The sales_lines view keeps the latest batch per invoice line. Gold reporting requires all three feeds.
+Run `python scripts/configure.py` to add the dbt credential, then `docker compose up --build --wait api` to apply migrations through 0007. Load the sample with `docker compose --profile ingestion run --build --rm sales load /samples/erp_sales.csv`. Run `docker compose --profile analytics run --build --rm dbt build --select stg_sales` to create silver.stg_sales and run the checks. The sample has 12 invoice lines worth EUR 24,905.36. Reconciliation checks both Git line-ending variants independently by SHA-256. The staging view includes all raw batches, including synthetic test rows. The sales_lines view keeps the latest batch per invoice line. Gold reporting requires all three feeds.
 
 ## Silver customer and inventory checks
 
@@ -115,3 +115,8 @@ The last command requires GitHub CLI authenticated to the intended account with 
 ## Verification record
 
 See [foundation checks and remaining evidence](docs/verification.md). Benchmark and business improvement claims will use measured results from reproducible fixtures. Portfolio metrics, dashboards and agents are scheduled deliverables.
+
+## Phase 4.1 – Data quality database architecture
+
+Revision 0007 adds the [quality registry and failure history](docs/quality.md).
+PostgreSQL 16 acceptance is pending. Validation and automatic exclusion are planned for the next milestone.
