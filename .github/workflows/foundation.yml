@@ -59,6 +59,6 @@ jobs:
         run: |
           docker compose --profile ingestion down
           docker compose up --wait api
-          curl --fail --silent --show-error http://127.0.0.1:58001/ready | jq -e '.status == "ready" and .revision == "0008"'
+          curl --fail --silent --show-error http://127.0.0.1:58001/ready | jq -e '.status == "ready" and .revision == "0009"'
       - if: always()
         run: docker compose --profile ingestion down --volumes

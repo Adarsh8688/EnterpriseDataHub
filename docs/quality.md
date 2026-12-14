@@ -97,3 +97,26 @@ Run the Compose tests, replay the three demo feeds, then run scripts/verify-ware
 The tests use savepoints and discard bad inputs. They verify replay, multiple
 holds, CRM and workbook filtering, and rollback after partial evidence writes.
 A downgrade is blocked when results reference new rules to protect history.
+
+## Phase 4.5 - Quality monitoring API
+
+Phase 4.4 passed 26 local Python tests, 38 dbt tests and three freshness checks.
+Revision 0009 exposes a single aggregate view to hub_status. The API does not
+return raw payloads, record keys or customer identifiers. Keep the service
+bound to localhost until authentication is implemented.
+
+| GET path | Dashboard use |
+| --- | --- |
+| /quality/summary | Compare all-time checks, failures, weighted pass rate and last evaluation by source |
+| /quality/incidents | Compare open cases with all cases, including resolved ones |
+| /quality/quarantine | Distinguish active rule holds from affected records |
+
+The pass rate divides passed checks by all evaluated checks. With zero checks
+the percentage is null. The last evaluation timestamp is not a freshness poll.
+Two holds on the same row count as two holds and one affected record.
+File keys include the batch and CRM keys include the page. Resolving a case
+does not release a hold. API database errors return HTTP 503 without SQL details.
+
+Run docker compose up --build --wait api and check /ready for revision 0009.
+Run docker compose --profile test run --build --rm tests and compare the
+three endpoints with SELECT * FROM platform.quality_monitor ORDER BY source.
