@@ -1,0 +1,91 @@
+name: edh-airflow
+
+x-settings: &settings
+  AIRFLOW__CORE__EXECUTOR: LocalExecutor
+  AIRFLOW__CORE__PARALLELISM: "2"
+  AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+  AIRFLOW__CORE__FERNET_KEY: ${AF_FERNET_KEY:?Run scripts/configure_airflow.py}
+  AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api:8080/execution/
+  AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "operator:admin"
+  AIRFLOW__API__BASE_URL: http://127.0.0.1:58080
+  AIRFLOW__API__SECRET_KEY: ${AF_API_SECRET:?Missing API secret}
+  AIRFLOW__API_AUTH__JWT_SECRET: ${AF_JWT_SECRET:?Missing JWT secret}
+  AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:${AF_DB_PASSWORD:?Missing metadata password}@metadata:5432/airflow
+  AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+
+x-airflow: &airflow
+  image: apache/airflow:3.4.1
+  environment: *settings
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags:ro
+    - task-logs:/opt/airflow/logs
+  depends_on:
+    airflow-init: {condition: service_completed_successfully}
+    metadata: {condition: service_healthy}
+
+services:
+  metadata:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_DB: airflow
+      POSTGRES_PASSWORD: ${AF_DB_PASSWORD:?Missing metadata password}
+    volumes:
+      - metadata-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow", "-d", "airflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  airflow-init:
+    <<: *airflow
+    depends_on:
+      metadata: {condition: service_healthy}
+    command: ["db", "migrate"]
+
+  airflow-api:
+    <<: *airflow
+    environment:
+      <<: *settings
+      AF_UI_PASSWORD: ${AF_UI_PASSWORD:?Missing UI password}
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/ui-passwords.json
+    command:
+      - bash
+      - -ec
+      - |
+        umask 077
+        python -c 'import json,os,pathlib; pathlib.Path("/opt/airflow/ui-passwords.json").write_text(json.dumps({"operator":os.environ["AF_UI_PASSWORD"]}))'
+        unset AF_UI_PASSWORD
+        exec airflow api-server --workers 1
+    ports: ["127.0.0.1:58080:8080"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,urllib.request; assert json.load(urllib.request.urlopen('http://localhost:8080/api/v2/monitor/health',timeout=5))['metadatabase']['status']=='healthy'"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+
+  airflow-scheduler:
+    <<: *airflow
+    command: ["scheduler"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8974/health',timeout=5)"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+
+  airflow-processor:
+    <<: *airflow
+    command: ["dag-processor"]
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type DagProcessorJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 20s
+      retries: 8
+      start_period: 40s
+
+volumes:
+  metadata-data: {}
+  task-logs: {}

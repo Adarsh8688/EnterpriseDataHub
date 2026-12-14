@@ -125,3 +125,8 @@ Revision 0008 adds automatic quarantine on ingestion and filtered dbt inputs.
 
 Revision 0009 adds three read-only [quality endpoints](docs/quality.md#phase-45--quality-monitoring-api).
 The local API lists each source even before its first validation.
+
+## Phase 4.6 - Local Airflow infrastructure
+
+Follow the [Airflow setup and verification guide](docs/airflow.md).
+The separate Compose project leaves the default warehouse stack unchanged.
