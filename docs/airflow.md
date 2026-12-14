@@ -75,3 +75,31 @@ run and all three tasks. No schedule is enabled and no other DAG is triggered.
 If a task fails, inspect the run ID and task logs at http://127.0.0.1:58080.
 If discovery times out, check import errors and the processor logs. If a
 run times out it may still be active. Inspect it before starting a new one.
+
+## Phase 4.7.2 - Read-only warehouse connection
+
+The first manual smoke DAG passed all three tasks. The optional monitoring
+overlay connects the LocalExecutor scheduler to the warehouse on a dedicated
+internal network. Only this service receives the hub_status password as a
+Compose secret. The Airflow metadata database remains separate. Only trusted
+DAG authors should have write access to this project because all tasks on
+this scheduler share its access. PostgreSQL is not published to the host.
+
+Use these commands from EnterpriseDataHub. Pause other loads first because
+adding a network can recreate the database container with its existing volume.
+For a custom warehouse Compose project, set EDH_PROJECT to its actual name.
+
+~~~powershell
+python scripts/test_warehouse_link.py -v
+docker compose up -d --wait api
+$af = @('compose','--env-file','.env','--env-file','.env.airflow','-f','compose.airflow.yaml','-f','compose.airflow-monitor.yaml')
+docker @af up -d --wait --wait-timeout 300
+python scripts/check_airflow.py -v
+python scripts/run_airflow_smoke.py --warehouse
+~~~
+
+Use the overlay on subsequent Airflow starts. The manual check validates
+the database, role, transaction read-only setting, restricted privileges,
+revision 0009 and expected source names. It returns no credentials or payloads.
+A future migration must update the expected revision. This test establishes
+connectivity only. It does not evaluate freshness or launch ingestion.

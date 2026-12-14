@@ -1,0 +1,13 @@
+services:
+  airflow-scheduler:
+    networks: [default, warehouse-monitor]
+    secrets: [warehouse_status]
+
+networks:
+  warehouse-monitor:
+    external: true
+    name: ${EDH_PROJECT:-enterprisedatahub}_monitor
+
+secrets:
+  warehouse_status:
+    environment: STATUS_PASSWORD

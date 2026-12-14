@@ -7,6 +7,7 @@ from time import monotonic, sleep
 from uuid import uuid4
 
 DAG = "/api/v2/dags/edh_quality_smoke"
+WAREHOUSE = "/api/v2/dags/edh_warehouse_check"
 TASKS = {"sample", "aggregate", "verify"}
 
 
@@ -19,7 +20,7 @@ def request(path: str, token: str = "", body: dict | None = None) -> dict:
         conn.request("GET" if body is None else "POST", path,
                      None if body is None else json.dumps(body), headers)
         response = conn.getresponse()
-        if response.status == 404 and path == DAG:
+        if response.status == 404 and path in (DAG, WAREHOUSE):
             return {}
         if response.status not in (200, 201):
             raise RuntimeError(f"Airflow returned HTTP {response.status} for {path}")
@@ -35,24 +36,24 @@ def login() -> str:
     return request("/auth/token", body={"username": "operator", "password": password})["access_token"]
 
 
-def check_tasks(items: list[dict]) -> None:
+def check_tasks(items: list[dict], expected: set[str] = TASKS) -> None:
     states = {item["task_id"]: item["state"] for item in items}
     print("Task states:", states)
-    if len(items) != len(TASKS) or states != dict.fromkeys(TASKS, "success"):
-        raise RuntimeError("Expected exactly three successful tasks")
+    if len(items) != len(expected) or states != dict.fromkeys(expected, "success"):
+        raise RuntimeError("Unexpected task list or task failure")
 
 
-def run(token: str) -> None:
+def run(token: str, dag_path: str = DAG, expected: set[str] = TASKS) -> None:
     deadline = monotonic() + 360
     print("Waiting for DAG discovery...", flush=True)
-    while not (dag := request(DAG, token)):
+    while not (dag := request(dag_path, token)):
         if monotonic() >= deadline:
             raise TimeoutError("DAG not found. Check the DAG processor and import errors.")
         sleep(5)
     if dag.get("is_paused"):
-        raise RuntimeError("Enable edh_quality_smoke in the Airflow UI, then rerun.")
+        raise RuntimeError("Enable the selected DAG in the Airflow UI, then rerun.")
     run_id = "manual__edh_" + uuid4().hex
-    runs = DAG + "/dagRuns"
+    runs = dag_path + "/dagRuns"
     request(runs, token, {"dag_run_id": run_id, "logical_date": None})
     print("Run:", run_id, flush=True)
     path = runs + "/" + run_id
@@ -61,10 +62,10 @@ def run(token: str) -> None:
         state = request(path, token)["state"]
         if state in ("success", "failed"):
             items = request(path + "/taskInstances", token)["task_instances"]
-            check_tasks(items)
+            check_tasks(items, expected)
             if state != "success":
                 raise RuntimeError("DAG failed. Inspect the run in Airflow.")
-            print("PASS: edh_quality_smoke")
+            print("PASS:", dag_path.split("/")[-1])
             return
         sleep(3)
     raise TimeoutError(f"Check the existing run {run_id} before triggering another.")
@@ -73,9 +74,11 @@ def run(token: str) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--probe", action="store_true", help="Check login and discovery only")
+    parser.add_argument("--warehouse", action="store_true", help="Run the read-only connectivity DAG")
     args = parser.parse_args()
+    dag_path = WAREHOUSE if args.warehouse else DAG
     token = login()
     if args.probe:
-        print("DAG discovered:", bool(request(DAG, token)))
+        print("DAG discovered:", bool(request(dag_path, token)))
     else:
-        run(token)
+        run(token, dag_path, {"check_access"} if args.warehouse else TASKS)

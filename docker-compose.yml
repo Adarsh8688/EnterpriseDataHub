@@ -1,5 +1,9 @@
 services:
   db:
+    networks:
+      default: {}
+      monitor:
+        aliases: [edh-warehouse]
     image: postgres:16
     environment:
       POSTGRES_DB: enterprisehub
@@ -98,3 +102,7 @@ services:
       api: {condition: service_healthy}
 volumes:
   warehouse: {}
+
+networks:
+  monitor:
+    internal: true
