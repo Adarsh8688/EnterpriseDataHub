@@ -2,7 +2,7 @@ FROM python:3.12-slim AS runtime
 WORKDIR /app
 COPY pyproject.toml .
 COPY src src
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir ".[quality]"
 COPY database/migrations database/migrations
 COPY alembic.ini .
 USER 10001:10001

@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from enterprise_datahub.database import engine
+from enterprise_datahub.quarantine import quarantine
 
 
 def fetch(url: str, after: int, limit: int) -> bytes:
@@ -40,6 +41,7 @@ def ingest(db: Engine, url: str, *, full: bool = False, limit: int = 25) -> dict
         with db.begin() as conn:
             conn.execute(text("SELECT pg_advisory_xact_lock(:source)"), {"source": source})
             cursor = 0 if full else conn.scalar(text("SELECT COALESCE(max(event_id),0) FROM bronze.crm_events"))
+            inputs: set[int] = set()
             while True:
                 data = fetch(url, cursor, limit)
                 body = json.loads(data)
@@ -66,10 +68,18 @@ def ingest(db: Engine, url: str, *, full: bool = False, limit: int = 25) -> dict
                     """), values)
                     if saved is not None:
                         inserted += 1
+                        inputs.add(page_id)
                     elif not conn.scalar(text("SELECT payload=CAST(:payload AS jsonb) FROM bronze.crm_events WHERE event_id=:id"), values):
                         raise ValueError("Previously observed CRM event changed")
+                    else:
+                        # Re-pagination can refer to an event stored on a different page.
+                        inputs.add(conn.execute(text("""
+                            SELECT page_id FROM bronze.crm_events WHERE event_id=:id
+                        """), values).scalar_one())
                 if not more:
                     break
+            for original_page in sorted(inputs):
+                quarantine(conn, "crm_customers", original_page)
             conn.execute(text("UPDATE platform.pipeline_runs SET status='succeeded', finished_at=clock_timestamp() WHERE id=:run"), {"run": run})
     except Exception:
         with db.begin() as conn:

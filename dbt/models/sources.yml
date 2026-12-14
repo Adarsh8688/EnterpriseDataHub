@@ -3,8 +3,11 @@ sources:
   - name: bronze
     tables:
       - name: sales_records
+        identifier: accepted_sales_records
       - name: inventory_records
+        identifier: accepted_inventory_records
       - name: crm_events
+        identifier: accepted_crm_events
   - name: platform
     tables:
       - name: ingestion_batches

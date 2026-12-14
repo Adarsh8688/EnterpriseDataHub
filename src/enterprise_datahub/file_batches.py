@@ -7,6 +7,8 @@ from pathlib import Path
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
+from enterprise_datahub.quarantine import quarantine
+
 TARGETS = {
     "erp_sales": ("csv", "bronze.sales_records"),
     "warehouse_inventory": ("xlsx", "bronze.inventory_records"),
@@ -45,6 +47,7 @@ def load_file(db: Engine, path: Path, source_name: str, parse: Callable[[bytes],
                         INSERT INTO {table}(batch_id, record_number, payload)
                         VALUES (:batch, :number, CAST(:payload AS jsonb))
                     """), [dict(row, batch=batch) for row in chunk])
+            quarantine(conn, source_name, batch)
             count = conn.scalar(text(f"SELECT count(*) FROM {table} WHERE batch_id=:batch"), {"batch": batch})
             conn.execute(text("UPDATE platform.pipeline_runs SET status='succeeded', finished_at=clock_timestamp() WHERE id=:run"), {"run": run})
         return {"run_id": run, "batch_id": batch, "rows": count, "replayed": replay}

@@ -72,3 +72,28 @@ after event 40 and tests the decoded payload without HTTP or cursor persistence.
 Each source contains four rows including valid controls. Only valid integer counts
 enter the stock balance check. For quarantine reporting, count each affected record
 once within its source and batch or page, even when multiple rules flag it.
+
+## Phase 4.4 – Automatic quarantine
+
+Phase 4.3 passed all 22 Docker tests. Revision 0008 adds 19 error rules.
+For each file batch or original CRM page, the loaders evaluate v1 rules before
+committing Bronze. Each failed rule creates one incident with one hold per failed
+key. Infrastructure or registry errors roll the load back and mark the run failed.
+A successful ingestion can still have held records. Freshness measures the poll.
+
+Evidence is keyed by original run, input and rule version. Replay fills missing
+results and preserves prior holds and releases. Incremental CRM loads validate
+only touched original pages. Replay files and use CRM --full for historical inputs.
+Migration alone does not backfill old inputs. Unchecked historical rows remain visible.
+
+The accepted_* views exclude records with any unreleased hold before dbt casts.
+Rebuild dbt after migration and after any release. A prior valid version can
+remain visible when a later version is held. This is a reporting filter, not
+an access boundary. Existing dbt raw read grants are unchanged. Only release
+a row if it is safe for downstream casts. Closing an incident alone does not
+release its records. Review and release workflows are outside this milestone.
+
+Run the Compose tests, replay the three demo feeds, then run scripts/verify-warehouse.ps1.
+The tests use savepoints and discard bad inputs. They verify replay, multiple
+holds, CRM and workbook filtering, and rollback after partial evidence writes.
+A downgrade is blocked when results reference new rules to protect history.
