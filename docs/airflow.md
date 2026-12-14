@@ -49,3 +49,29 @@ The warehouse uses its original docker compose commands and its own volume.
 - https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/executor/local.html
 - https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/auth-manager/simple/index.html
 - https://airflow.apache.org/docs/apache-airflow/stable/administration-and-deployment/logging-monitoring/check-health.html
+
+## Phase 4.7.1 - First manual DAG
+
+Phase 4.6 was committed as c4093f9 after local heartbeat and login checks.
+The manual DAG edh_quality_smoke verifies scheduling, LocalExecutor execution,
+TaskFlow result passing and the distinction between rule holds and records.
+It has no warehouse connection and never loads fixtures into Bronze.
+
+From the repository root with the Airflow stack running:
+
+~~~powershell
+python scripts/test_airflow_smoke.py -v
+python scripts/run_airflow_smoke.py
+~~~
+
+The DAG directory is already mounted. Discovery can take several minutes.
+The helper waits for discovery and triggers one run with a unique ID.
+Each invocation creates a new run. Use --probe to check discovery alone.
+The sample passes three synthetic holds to aggregate. Two holds share the same
+batch and record. A third has the same row number in another batch. The verify
+task must see exactly three holds and two records. Require success for the
+run and all three tasks. No schedule is enabled and no other DAG is triggered.
+
+If a task fails, inspect the run ID and task logs at http://127.0.0.1:58080.
+If discovery times out, check import errors and the processor logs. If a
+run times out it may still be active. Inspect it before starting a new one.
