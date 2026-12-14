@@ -1,0 +1,19 @@
+services:
+  airflow-scheduler:
+    image: enterprisedatahub-scheduler:3.4.1
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    networks: [source-link]
+    secrets: [warehouse_ingest]
+    volumes:
+      - ./data/samples:/samples:ro
+
+networks:
+  source-link:
+    external: true
+    name: ${EDH_PROJECT:-enterprisedatahub}_source-link
+
+secrets:
+  warehouse_ingest:
+    environment: INGEST_PASSWORD

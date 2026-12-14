@@ -103,3 +103,40 @@ the database, role, transaction read-only setting, restricted privileges,
 revision 0009 and expected source names. It returns no credentials or payloads.
 A future migration must update the expected revision. This test establishes
 connectivity only. It does not evaluate freshness or launch ingestion.
+
+## Phase 4.7.3 - Manual three-source ingestion
+
+The Phase 4.7.2 read-only check passed. The optional ingestion overlay now
+grants the LocalExecutor scheduler access to the hub_ingest secret. Any DAG
+executed there can read it. Use only trusted DAGs. Other Airflow services
+receive neither warehouse password. The new internal network connects only
+the scheduler and CRM simulator. The scheduler image installs the existing
+Python 3.12 project in a separate virtual environment.
+
+Start from the repository root with the usual warehouse project name.
+The CRM simulator can be recreated when attaching the new network.
+Do not start a build during another active Airflow run.
+
+~~~powershell
+python scripts/test_airflow_ingest.py -v
+docker compose --profile ingestion up -d --build --wait api crm-source
+$af = @('compose','--env-file','.env','--env-file','.env.airflow','-f','compose.airflow.yaml','-f','compose.airflow-monitor.yaml','-f','compose.airflow-ingest.yaml')
+docker @af build airflow-scheduler
+docker @af up -d --wait --wait-timeout 300
+python scripts/check_airflow.py -v
+python scripts/run_airflow_smoke.py --warehouse
+python scripts/run_airflow_smoke.py --ingest
+~~~
+
+Use all three Compose files on subsequent Airflow starts. The manual edh_ingest
+DAG has three independent tasks sharing two slots. It reads the bundled ERP
+CSV, generates the same seeded inventory workbook used by the CLI and polls
+the simulated CRM incrementally. A zero-event poll is valid. Each loader
+records its own run and commits independently. The DAG does not roll back
+other feeds when one fails. Replaying the same file reuses its Bronze batch.
+A second invocation starts a new DAG run. Check the existing run in Airflow
+before restarting after a terminal interruption.
+
+Verify all three task states and the latest pipeline_runs by source. Check
+the quality API for held records. Success alone does not certify quality
+or refresh reporting marts. Quality gates and dbt follow in later milestones.

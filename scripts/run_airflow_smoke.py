@@ -7,6 +7,7 @@ from time import monotonic, sleep
 from uuid import uuid4
 
 DAG = "/api/v2/dags/edh_quality_smoke"
+INGEST = "/api/v2/dags/edh_ingest"
 WAREHOUSE = "/api/v2/dags/edh_warehouse_check"
 TASKS = {"sample", "aggregate", "verify"}
 
@@ -20,7 +21,7 @@ def request(path: str, token: str = "", body: dict | None = None) -> dict:
         conn.request("GET" if body is None else "POST", path,
                      None if body is None else json.dumps(body), headers)
         response = conn.getresponse()
-        if response.status == 404 and path in (DAG, WAREHOUSE):
+        if response.status == 404 and path in (DAG, WAREHOUSE, INGEST):
             return {}
         if response.status not in (200, 201):
             raise RuntimeError(f"Airflow returned HTTP {response.status} for {path}")
@@ -74,11 +75,17 @@ def run(token: str, dag_path: str = DAG, expected: set[str] = TASKS) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--probe", action="store_true", help="Check login and discovery only")
-    parser.add_argument("--warehouse", action="store_true", help="Run the read-only connectivity DAG")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--ingest", action="store_true", help="Execute all three business loaders")
+    mode.add_argument("--warehouse", action="store_true", help="Run the read-only connectivity DAG")
     args = parser.parse_args()
-    dag_path = WAREHOUSE if args.warehouse else DAG
+    dag_path, tasks = DAG, TASKS
+    if args.warehouse:
+        dag_path, tasks = WAREHOUSE, {"check_access"}
+    if args.ingest:
+        dag_path, tasks = INGEST, {"load_sales", "load_inventory", "load_crm"}
     token = login()
     if args.probe:
         print("DAG discovered:", bool(request(dag_path, token)))
     else:
-        run(token, dag_path, {"check_access"} if args.warehouse else TASKS)
+        run(token, dag_path, tasks)
