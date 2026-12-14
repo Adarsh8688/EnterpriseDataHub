@@ -46,8 +46,43 @@ def ingestion() -> None:
         )
         return {key: result[key] for key in fields}
 
-    for feed in ("sales", "inventory", "crm"):
-        load.override(task_id=f"load_{feed}")(feed)
+    @task(do_xcom_push=False)
+    def quality_gate(sales: dict, inventory: dict, crm: dict) -> None:
+        from pathlib import Path
+
+        import psycopg
+
+        if sales["rows"] <= 0 or inventory["rows"] <= 0:
+            raise ValueError("Quality gate blocked an empty file")
+        if crm["inserted"] < 0 or crm["cursor"] <= 0:
+            raise ValueError("Quality gate requires an initialized CRM feed")
+        with psycopg.connect(
+            host="edh-warehouse", dbname="enterprisehub", user="hub_status",
+            password=Path("/run/secrets/warehouse_status").read_text().strip(),
+            connect_timeout=5,
+            options="-c default_transaction_read_only=on -c statement_timeout=5000",
+        ) as conn:
+            rows = conn.execute("""
+                SELECT source, checks_performed, open_incidents, active_holds
+                FROM platform.quality_monitor
+            """).fetchall()
+        metrics = {source: (checks, incidents, holds) for source, checks, incidents, holds in rows}
+        problems = []
+        for source in ("erp_sales", "warehouse_inventory", "crm_customers"):
+            if source not in metrics:
+                problems.append(f"{source} missing")
+                continue
+            checks, incidents, holds = metrics[source]
+            if checks <= 0 or incidents or holds:
+                problems.append(f"{source} checks={checks} open={incidents} holds={holds}")
+        if problems:
+            raise ValueError("Quality gate blocked: " + ", ".join(problems))
+        print("All monitored feeds have evidence and no open incidents or active holds.")
+
+    sales = load.override(task_id="load_sales")("sales")
+    inventory = load.override(task_id="load_inventory")("inventory")
+    crm = load.override(task_id="load_crm")("crm")
+    quality_gate(sales, inventory, crm)
 
 
 ingestion_dag = ingestion()

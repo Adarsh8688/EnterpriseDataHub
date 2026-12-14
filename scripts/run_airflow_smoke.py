@@ -53,6 +53,11 @@ def run(token: str, dag_path: str = DAG, expected: set[str] = TASKS) -> None:
         sleep(5)
     if dag.get("is_paused"):
         raise RuntimeError("Enable the selected DAG in the Airflow UI, then rerun.")
+    if dag_path == INGEST:
+        while {item["task_id"] for item in request(dag_path + "/tasks", token)["tasks"]} != expected:
+            if monotonic() >= deadline:
+                raise TimeoutError("Updated ingestion tasks not discovered. Check DAG import errors.")
+            sleep(5)
     run_id = "manual__edh_" + uuid4().hex
     runs = dag_path + "/dagRuns"
     request(runs, token, {"dag_run_id": run_id, "logical_date": None})
@@ -83,7 +88,7 @@ if __name__ == "__main__":
     if args.warehouse:
         dag_path, tasks = WAREHOUSE, {"check_access"}
     if args.ingest:
-        dag_path, tasks = INGEST, {"load_sales", "load_inventory", "load_crm"}
+        dag_path, tasks = INGEST, {"load_sales", "load_inventory", "load_crm", "quality_gate"}
     token = login()
     if args.probe:
         print("DAG discovered:", bool(request(dag_path, token)))

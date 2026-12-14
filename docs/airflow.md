@@ -140,3 +140,18 @@ before restarting after a terminal interruption.
 Verify all three task states and the latest pipeline_runs by source. Check
 the quality API for held records. Success alone does not certify quality
 or refresh reporting marts. Quality gates and dbt follow in later milestones.
+
+## Phase 4.7.4 - Source quality gate
+
+All three loaders passed their first live orchestration run. The new quality_gate
+waits for all three loaders. It requires positive file row counts, an initialized
+CRM cursor and some quality evidence for every source. A CRM poll with zero
+new events is valid. The hub_status read-only query checks source-wide totals,
+not individual batches. Any open incident or active hold for those sources
+blocks downstream work. Resolved incidents and old failed pipeline runs alone
+do not block the gate. The gate does not undo committed loads or release holds.
+
+Run python scripts/test_airflow_ingest.py -v and then
+python scripts/run_airflow_smoke.py --ingest. The runner waits for the four-task
+definition. Inspect quality_gate logs on failure and reconcile incidents and holds
+before retrying. No dbt tasks are included in this milestone.
