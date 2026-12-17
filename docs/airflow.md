@@ -204,3 +204,26 @@ Then run python scripts/run_airflow_smoke.py --ingest for the normal path.
 After a persistent failure, fix its cause and clear only the failed task and
 affected downstream tasks in the Airflow UI. Check all six states and the
 quality API before considering the refresh complete.
+
+## Phase 4.7.7 - Daily scheduling and monitoring
+
+Phase 4.7.6 passed the retry drill and normal six-task run. The business DAG
+defaults to manual execution. To opt in, set EDH_DAILY=true in .env.airflow
+or set $env:EDH_DAILY = 'true' for this PowerShell session. Recreate the
+scheduler and DAG processor with all three Compose files from Phase 4.7.3.
+Keep the warehouse and CRM simulator running. The schedule is 06:00 Europe/Berlin,
+including daylight saving changes. No backlog replay is requested and only
+one active run is allowed. A scheduler restart may evaluate a due run.
+The smoke, recovery and connectivity DAGs remain manual.
+
+Run python scripts/monitor_pipeline.py --require-daily after parsing. The JSON
+shows the Airflow timetable, next run, latest trigger, task states, durations
+and attempt numbers. Exit zero requires an unpaused DAG and a complete
+successful latest run. The daily flag also checks the cron and next run.
+The latest run may be manual. Verify trigger=scheduled after the first timer
+fires. This script reports status only and does not send notifications.
+
+To revert, set EDH_DAILY=false and recreate the same two services. Changing
+a shell variable alone does not update a running container. The API port
+override HUB_API_PORT=18001 belongs in the warehouse .env if Windows blocks
+58001. It is independent of Airflow port 58080.

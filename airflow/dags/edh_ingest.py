@@ -1,13 +1,22 @@
 """Run only fixed, trusted source loaders. Never forward the Airflow environment."""
+import os
 from datetime import datetime, timedelta, timezone
 
 from airflow.sdk import dag, task
 
 
+DAILY = os.environ.get("EDH_DAILY", "false").strip().lower() == "true"
+START = datetime(2026, 1, 1, tzinfo=timezone.utc)
+if DAILY:
+    import pendulum
+
+    START = pendulum.datetime(2026, 1, 1, tz="Europe/Berlin")
+
+
 @dag(
     dag_id="edh_ingest",
-    schedule=None,
-    start_date=datetime(2026, 1, 1, tzinfo=timezone.utc),
+    schedule="0 6 * * *" if DAILY else None,
+    start_date=START,
     catchup=False,
     is_paused_upon_creation=False,
     max_active_runs=1,

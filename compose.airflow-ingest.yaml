@@ -1,5 +1,10 @@
 services:
+  airflow-processor:
+    environment:
+      EDH_DAILY: ${EDH_DAILY:-false}
   airflow-scheduler:
+    environment:
+      EDH_DAILY: ${EDH_DAILY:-false}
     image: enterprisedatahub-scheduler:3.4.1
     build:
       context: .
