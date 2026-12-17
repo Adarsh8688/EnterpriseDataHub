@@ -227,3 +227,31 @@ To revert, set EDH_DAILY=false and recreate the same two services. Changing
 a shell variable alone does not update a running container. The API port
 override HUB_API_PORT=18001 belongs in the warehouse .env if Windows blocks
 58001. It is independent of Airflow port 58080.
+
+## Phase 4.8 - End-to-end acceptance
+
+Phase 4.7.7 monitoring confirmed the Berlin daily schedule and a successful
+manual six-task execution. A scheduled run requires separate evidence.
+Keep automatic scheduling off on disposable CI runners to avoid a timer
+interfering with the two controlled manual runs.
+
+On a running demo with two completed ingestion runs, use these read-only
+checks in PowerShell. Substitute the current host API port when necessary.
+
+~~~powershell
+python scripts/verify_phase4.py --port 18001 --require-daily
+Get-Content -Raw scripts/verify_gold.sql | docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres -d enterprisehub
+~~~
+
+The verifier checks DAG imports, task states, distinct pipeline run IDs,
+unchanged batch IDs, incremental CRM behaviour, dbt counts and the clean
+demo quality endpoints. The two latest runs must be consecutive successes
+on unchanged fixtures. The static stock, sales and customer expectations
+are demo-specific. The SQL compares Gold facts and reporting marts and
+raises an error on mismatch. The API checks alone cannot prove Gold totals.
+
+The separate Airflow acceptance workflow uses generated local credentials
+on a disposable runner. It checks the retry drill and replay without sharing
+the developer warehouse. Require both Foundation and Airflow acceptance to
+pass for the same commit before signing off Phase 4. No production data or
+live credentials are needed.

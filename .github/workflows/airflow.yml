@@ -1,0 +1,42 @@
+name: Airflow acceptance
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: enterprisedatahub
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: enterprisedatahub
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Configure isolated demo and check orchestration
+        run: |
+          python scripts/configure.py
+          python scripts/configure_airflow.py
+          python -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Start clean warehouse and Airflow
+        run: |
+          docker compose --profile ingestion up -d --wait --wait-timeout 240 --build api crm-source
+          af=(compose --env-file .env --env-file .env.airflow -f compose.airflow.yaml -f compose.airflow-monitor.yaml -f compose.airflow-ingest.yaml)
+          docker "${af[@]}" build airflow-scheduler
+          docker "${af[@]}" up -d --wait --wait-timeout 360
+          python scripts/check_airflow.py -v
+      - name: Verify access, retry, initial load and replay
+        run: |
+          python scripts/run_airflow_smoke.py --warehouse
+          python scripts/run_airflow_smoke.py --recovery
+          python scripts/run_airflow_smoke.py --ingest
+          python scripts/run_airflow_smoke.py --ingest
+          python scripts/verify_phase4.py
+      - name: Reconcile Gold facts and marts
+        run: docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres -d enterprisehub < scripts/verify_gold.sql

@@ -130,3 +130,9 @@ The local API lists each source even before its first validation.
 
 Follow the [Airflow setup and verification guide](docs/airflow.md).
 The separate Compose project leaves the default warehouse stack unchanged.
+
+## Phase 4.8 - End-to-end acceptance
+
+The [Airflow acceptance workflow](.github/workflows/airflow.yml) runs a clean
+synthetic load, retry drill, replay and Gold reconciliation independently
+of the Foundation workflow. See [local verification](docs/airflow.md#phase-48---end-to-end-acceptance).
