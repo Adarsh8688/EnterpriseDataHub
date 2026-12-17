@@ -15,11 +15,14 @@ from airflow.sdk import dag, task
     tags=["EnterpriseDataHub", "ingestion"],
 )
 def ingestion() -> None:
-    @task
+    @task(retries=2, retry_delay=timedelta(seconds=30), retry_exponential_backoff=True,
+          max_retry_delay=timedelta(minutes=2))
     def load(source: str) -> dict:
         import json
         import subprocess
         from pathlib import Path
+
+        from airflow.sdk.exceptions import AirflowFailException
 
         commands = {
             "sales": ["sales_csv", "load", "/samples/erp_sales.csv"],
@@ -33,20 +36,25 @@ def ingestion() -> None:
             "DB_PASSWORD": Path("/run/secrets/warehouse_ingest").read_text().strip(),
             "CRM_URL": "http://edh-crm:8080/customers",
         }
-        process = subprocess.run(
-            ["/opt/airflow/edh-venv/bin/python", "-I", "-m",
-             f"enterprise_datahub.{module}", *args],
-            env=env, capture_output=True, text=True, timeout=180, check=False,
-        )
+        try:
+            process = subprocess.run(
+                ["/opt/airflow/edh-venv/bin/python", "-I", "/opt/airflow/dags/edh_loader.py",
+                 f"enterprise_datahub.{module}", *args],
+                env=env, capture_output=True, text=True, timeout=180, check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise AirflowFailException("Loader launch or timeout failure. Inspect run history.") from error
+        if process.returncode == 75:
+            raise RuntimeError(f"Temporary {source} failure. Retry eligible.")
         if process.returncode:
-            raise RuntimeError(f"{source} loader failed (exit {process.returncode}). Check pipeline_runs.")
+            raise AirflowFailException(f"{source} loader failed (exit {process.returncode}). Check pipeline_runs.")
         result = json.loads(process.stdout)
         fields = ("run_id", "inserted", "cursor") if source == "crm" else (
             "run_id", "batch_id", "rows", "replayed"
         )
         return {key: result[key] for key in fields}
 
-    @task
+    @task(retries=0)
     def quality_gate(sales: dict, inventory: dict, crm: dict) -> bool:
         from pathlib import Path
 
@@ -81,7 +89,7 @@ def ingestion() -> None:
 
         return True
 
-    @task
+    @task(retries=0)
     def transform(stage: str, upstream: bool | dict) -> dict:
         import json
         import subprocess

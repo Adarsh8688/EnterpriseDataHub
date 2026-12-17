@@ -180,3 +180,27 @@ materialized some relations. It does not roll back ingestion or the entire wareh
 Run python -m unittest discover -s scripts -p 'test_*.py' -v followed by
 python scripts/run_airflow_smoke.py --ingest after rebuilding. Confirm six
 successful tasks and inspect the two dbt return values in Airflow.
+
+## Phase 4.7.6 - Retry and recovery
+
+All six tasks passed locally in Phase 4.7.5. Only ingestion tasks have automatic
+Airflow retries. Each has two additional attempts with exponential backoff
+starting from a 30-second setting and capped at two minutes. The entire DAG
+still has a 12-minute deadline. The CRM HTTP client already tries a request up
+to three times within a load. An unsuccessful page can therefore be requested
+up to nine times across attempts.
+
+The loader adapter returns 75 for known transient HTTP, network and SQLSTATE
+errors. Other loader exit codes bypass retries. Input format failures, quality
+holds and dbt failures need inspection. An interrupted or timed-out process may
+leave a running registry entry. Check pipeline_runs before manual recovery.
+Keep the original batch and replay with the same bytes. CRM uses the last
+committed cursor. Do not remove historical failed runs or reset volumes.
+
+Run python scripts/run_airflow_smoke.py --recovery to trigger a synthetic
+first-attempt failure. Expect temporary_failure to succeed on attempt two
+and confirm_recovery on attempt one. The drill does not touch the warehouse.
+Then run python scripts/run_airflow_smoke.py --ingest for the normal path.
+After a persistent failure, fix its cause and clear only the failed task and
+affected downstream tasks in the Airflow UI. Check all six states and the
+quality API before considering the refresh complete.

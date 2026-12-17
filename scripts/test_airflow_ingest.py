@@ -24,14 +24,15 @@ class IngestTests(unittest.TestCase):
 
         def task(fn=None, **options):
             if fn is None:
-                return lambda wrapped: wrapped
+                return lambda wrapped: task(wrapped)
             fn.override = lambda task_id: fn
             return fn
 
         sdk = SimpleNamespace(dag=lambda **kw: lambda fn: fn, task=task)
         result = dict(run_id=1, batch_id=2, rows=rows, replayed=True, inserted=0, cursor=cursor)
         process = SimpleNamespace(returncode=exit_code, stdout=json.dumps(result))
-        with patch.dict(sys.modules, {"airflow.sdk": sdk, "psycopg": driver}), patch(
+        with patch.dict(sys.modules, {"airflow.sdk": sdk, "psycopg": driver,
+            "airflow.sdk.exceptions": SimpleNamespace(AirflowFailException=RuntimeError)}), patch(
             "subprocess.run", side_effect=[process, process, process,
                 SimpleNamespace(returncode=0, stdout='{"sources":3}'),
                 SimpleNamespace(returncode=0, stdout='{"models":12,"tests":38}')]
@@ -58,6 +59,10 @@ class IngestTests(unittest.TestCase):
     def test_loader_error(self) -> None:
         with self.assertRaisesRegex(RuntimeError, "sales loader failed"):
             self.execute(1)
+
+    def test_transient_loader_error(self) -> None:
+        with self.assertRaisesRegex(RuntimeError, "Retry eligible"):
+            self.execute(75)
 
     def test_missing_source(self) -> None:
         with self.assertRaisesRegex(ValueError, "crm_customers missing"):
