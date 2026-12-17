@@ -66,8 +66,11 @@ jobs:
       - run: docker compose run --rm migrate alembic upgrade head
       - name: Verify readiness after restarting with the existing volume
         run: |
+          revision=$(docker compose exec -T db psql -X -At -v ON_ERROR_STOP=1 -U postgres -d enterprisehub -c 'SELECT version_num FROM public.alembic_version')
+          test -n "$revision"
           docker compose --profile ingestion down
           docker compose up --wait api
-          curl --fail --silent --show-error http://127.0.0.1:58001/ready | jq -e '.status == "ready" and .revision == "0010"'
+          curl --fail --silent --show-error http://127.0.0.1:58001/ready |
+            jq -e --arg expected "$revision" '.status == "ready" and .revision == $expected'
       - if: always()
         run: docker compose --profile ingestion down --volumes
