@@ -63,7 +63,7 @@ def run(token: str, dag_path: str = DAG, expected: set[str] = TASKS) -> None:
     request(runs, token, {"dag_run_id": run_id, "logical_date": None})
     print("Run:", run_id, flush=True)
     path = runs + "/" + run_id
-    deadline = monotonic() + 330
+    deadline = monotonic() + (750 if dag_path == INGEST else 330)
     while monotonic() < deadline:
         state = request(path, token)["state"]
         if state in ("success", "failed"):
@@ -88,7 +88,7 @@ if __name__ == "__main__":
     if args.warehouse:
         dag_path, tasks = WAREHOUSE, {"check_access"}
     if args.ingest:
-        dag_path, tasks = INGEST, {"load_sales", "load_inventory", "load_crm", "quality_gate"}
+        dag_path, tasks = INGEST, {"load_sales", "load_inventory", "load_crm", "quality_gate", "dbt_freshness", "dbt_build"}
     token = login()
     if args.probe:
         print("DAG discovered:", bool(request(dag_path, token)))

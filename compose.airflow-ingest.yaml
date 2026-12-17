@@ -5,8 +5,9 @@ services:
       context: .
       dockerfile: airflow/Dockerfile
     networks: [source-link]
-    secrets: [warehouse_ingest]
+    secrets: [warehouse_ingest, warehouse_dbt]
     volumes:
+      - ./dbt:/opt/airflow/edh-dbt:ro
       - ./data/samples:/samples:ro
 
 networks:
@@ -17,3 +18,5 @@ networks:
 secrets:
   warehouse_ingest:
     environment: INGEST_PASSWORD
+  warehouse_dbt:
+    environment: DBT_PASSWORD

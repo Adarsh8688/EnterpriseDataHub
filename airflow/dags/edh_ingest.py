@@ -11,7 +11,7 @@ from airflow.sdk import dag, task
     catchup=False,
     is_paused_upon_creation=False,
     max_active_runs=1,
-    dagrun_timeout=timedelta(minutes=5),
+    dagrun_timeout=timedelta(minutes=12),
     tags=["EnterpriseDataHub", "ingestion"],
 )
 def ingestion() -> None:
@@ -46,8 +46,8 @@ def ingestion() -> None:
         )
         return {key: result[key] for key in fields}
 
-    @task(do_xcom_push=False)
-    def quality_gate(sales: dict, inventory: dict, crm: dict) -> None:
+    @task
+    def quality_gate(sales: dict, inventory: dict, crm: dict) -> bool:
         from pathlib import Path
 
         import psycopg
@@ -79,10 +79,31 @@ def ingestion() -> None:
             raise ValueError("Quality gate blocked: " + ", ".join(problems))
         print("All monitored feeds have evidence and no open incidents or active holds.")
 
+        return True
+
+    @task
+    def transform(stage: str, upstream: bool | dict) -> dict:
+        import json
+        import subprocess
+
+        if not upstream or stage not in ("freshness", "build"):
+            raise ValueError("Invalid transformation dependency")
+        proc = subprocess.run(
+            ["/opt/airflow/dbt-venv/bin/python", "-I", "/opt/airflow/dbt_runner.py", stage],
+            env={}, capture_output=True, timeout=210, text=True,
+        )
+        if proc.returncode:
+            raise RuntimeError(f"dbt {stage} failed. Check source freshness and dbt tests.")
+        counts = json.loads(proc.stdout)
+        print(f"Verified dbt {stage}: {counts}")
+        return counts
+
     sales = load.override(task_id="load_sales")("sales")
     inventory = load.override(task_id="load_inventory")("inventory")
     crm = load.override(task_id="load_crm")("crm")
-    quality_gate(sales, inventory, crm)
+    passed = quality_gate(sales, inventory, crm)
+    fresh = transform.override(task_id="dbt_freshness")("freshness", passed)
+    transform.override(task_id="dbt_build")("build", fresh)
 
 
 ingestion_dag = ingestion()

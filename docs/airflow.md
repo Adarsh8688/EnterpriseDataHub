@@ -155,3 +155,28 @@ Run python scripts/test_airflow_ingest.py -v and then
 python scripts/run_airflow_smoke.py --ingest. The runner waits for the four-task
 definition. Inspect quality_gate logs on failure and reconcile incidents and holds
 before retrying. No dbt tasks are included in this milestone.
+
+## Phase 4.7.5 - dbt after the quality gate
+
+The four-task Phase 4.7.4 run succeeded. The manual edh_ingest DAG now
+continues from quality_gate to dbt_freshness and then dbt_build. Both tasks
+require successful upstream results. The gate uses source-wide monitoring.
+A freshness warning stops this demo pipeline. Build uses verify_demo=true
+and requires the fixture reconciliation, at least 12 models and 38 tests.
+These are synthetic portfolio expectations. Change them for other datasets.
+
+Rebuild the scheduler with the three Compose files listed in Phase 4.7.3.
+The scheduler now receives the hub_dbt password as a Compose secret. Only
+trusted DAG and dbt authors may edit code mounted there. dbt runs in a separate
+Python environment using Core 1.11.17 and dbt-postgres 1.10.0. The regular
+dbt service continues to use host db. Airflow uses edh-warehouse.
+
+Each task copies the read-only project to a fresh temporary directory,
+validates its own JSON results and returns counts. Task artifacts are discarded.
+The manual verification script still generates persistent documentation.
+Do not run a separate build concurrently. A failed dbt build may already have
+materialized some relations. It does not roll back ingestion or the entire warehouse.
+
+Run python -m unittest discover -s scripts -p 'test_*.py' -v followed by
+python scripts/run_airflow_smoke.py --ingest after rebuilding. Confirm six
+successful tasks and inspect the two dbt return values in Airflow.

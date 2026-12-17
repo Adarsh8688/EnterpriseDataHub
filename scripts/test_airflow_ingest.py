@@ -12,6 +12,9 @@ from test_warehouse_link import config
 
 
 class IngestTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.enterContext(patch("builtins.print"))
+
     def execute(self, exit_code: int = 0, *, rows: int = 12, cursor: int = 80, metrics: list | None = None) -> None:
         driver = MagicMock()
         conn = driver.connect.return_value.__enter__.return_value
@@ -29,14 +32,19 @@ class IngestTests(unittest.TestCase):
         result = dict(run_id=1, batch_id=2, rows=rows, replayed=True, inserted=0, cursor=cursor)
         process = SimpleNamespace(returncode=exit_code, stdout=json.dumps(result))
         with patch.dict(sys.modules, {"airflow.sdk": sdk, "psycopg": driver}), patch(
-            "subprocess.run", return_value=process
+            "subprocess.run", side_effect=[process, process, process,
+                SimpleNamespace(returncode=0, stdout='{"sources":3}'),
+                SimpleNamespace(returncode=0, stdout='{"models":12,"tests":38}')]
         ) as runner, patch.object(Path, "read_text", return_value="placeholder"):
             runpy.run_path("airflow/dags/edh_ingest.py")
         self.assertEqual(driver.connect.call_args.kwargs["user"], "hub_status")
         self.assertIn("default_transaction_read_only=on", driver.connect.call_args.kwargs["options"])
-        self.assertEqual(runner.call_count, 3)
+        self.assertEqual(runner.call_count, 5)
+        self.assertEqual([c.args[0][-1] for c in runner.call_args_list[3:]], ["freshness", "build"])
+        for call in runner.call_args_list[3:]:
+            self.assertEqual(call.kwargs["env"], {})
         modules = set()
-        for call in runner.call_args_list:
+        for call in runner.call_args_list[:3]:
             argv = call.args[0]
             modules.add(argv[3])
             self.assertNotIn("placeholder", argv)
@@ -70,9 +78,9 @@ class IngestTests(unittest.TestCase):
             self.execute(cursor=0)
 
     def test_wait_for_gate(self) -> None:
-        expected = {"load_crm", "load_sales", "load_inventory", "quality_gate"}
+        expected = {"load_crm", "load_sales", "load_inventory", "quality_gate", "dbt_freshness", "dbt_build"}
         tasks = [{"task_id": k, "state": "success"} for k in expected]
-        old = [t for t in tasks if t["task_id"] != "quality_gate"]
+        old = [t for t in tasks if not t["task_id"].startswith("dbt_")]
         replies = [{"is_paused": False}, {"tasks": old}, {"tasks": tasks}, {},
                    {"state": "success"}, {"task_instances": tasks}]
         with patch.object(smoke, "request", side_effect=replies) as api, patch.object(smoke, "sleep"):
@@ -89,6 +97,8 @@ class IngestTests(unittest.TestCase):
         for name, service in af["services"].items():
             scheduler = name == "airflow-scheduler"
             secrets = {s["source"] for s in service.get("secrets", [])}
+            self.assertEqual("warehouse_dbt" in secrets, scheduler)
+            self.assertNotIn("DBT_PASSWORD", service["environment"])
             self.assertEqual("warehouse_ingest" in secrets, scheduler)
             self.assertEqual("source-link" in service["networks"], scheduler)
             self.assertNotIn("INGEST_PASSWORD", service["environment"])

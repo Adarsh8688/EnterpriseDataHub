@@ -3,7 +3,7 @@ enterprise_datahub:
   outputs:
     local:
       type: postgres
-      host: db
+      host: "{{ env_var('EDH_DBT_HOST', 'db') }}"
       port: 5432
       dbname: enterprisehub
       user: hub_dbt
