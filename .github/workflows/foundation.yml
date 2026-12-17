@@ -43,6 +43,8 @@ jobs:
           docker compose --profile analytics run --build --rm dbt build --vars '{verify_demo: true}'
       - name: Reconcile analytics against demo Gold data
         run: docker compose --profile test run --rm -T tests python -m pytest -q -o cache_dir=/tmp/pytest-cache tests/analytics_demo.py
+      - name: Test Streamlit reports against the analytics API
+        run: docker compose -f docker-compose.yml -f compose.streamlit.yaml run --build --rm -T dashboard python -m unittest -v test_reporting
       - name: Check reporting permissions after dbt materialization
         run: |
           export PGPASSWORD="$POWERBI_PASSWORD"

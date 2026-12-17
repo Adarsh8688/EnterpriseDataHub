@@ -1,0 +1,13 @@
+services:
+  dashboard:
+    build: ./dashboard
+    depends_on:
+      api: {condition: service_healthy}
+    ports: ["127.0.0.1:${HUB_DASHBOARD_PORT:-18501}:8501"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8501/_stcore/health',timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
