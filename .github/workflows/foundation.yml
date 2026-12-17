@@ -13,6 +13,7 @@ jobs:
           echo "WAREHOUSE_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "STATUS_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "INGEST_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "POWERBI_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "DBT_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - run: docker compose up --build --wait api
       - run: docker compose --profile test run --build --rm tests
@@ -40,6 +41,10 @@ jobs:
       - name: Build Silver and Gold and reconcile demo totals
         run: |
           docker compose --profile analytics run --build --rm dbt build --vars '{verify_demo: true}'
+      - name: Check reporting permissions after dbt materialization
+        run: |
+          export PGPASSWORD="$POWERBI_PASSWORD"
+          docker compose exec -T -e PGPASSWORD db psql -X -w -v ON_ERROR_STOP=1 -h db -U hub_powerbi -d enterprisehub < scripts/verify_powerbi.sql
       - name: Generate the dbt catalog and lineage graph
         run: |
           mkdir -p "$RUNNER_TEMP/lineage"
@@ -59,6 +64,6 @@ jobs:
         run: |
           docker compose --profile ingestion down
           docker compose up --wait api
-          curl --fail --silent --show-error http://127.0.0.1:58001/ready | jq -e '.status == "ready" and .revision == "0009"'
+          curl --fail --silent --show-error http://127.0.0.1:58001/ready | jq -e '.status == "ready" and .revision == "0010"'
       - if: always()
         run: docker compose --profile ingestion down --volumes

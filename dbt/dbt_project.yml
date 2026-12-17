@@ -7,3 +7,27 @@ models:
     gold:
       +schema: gold
       +materialized: table
+      dim_customer:
+        +grants:
+          select: ['hub_powerbi']
+      dim_date:
+        +grants:
+          select: ['hub_powerbi']
+      dim_product:
+        +grants:
+          select: ['hub_powerbi']
+      dim_warehouse:
+        +grants:
+          select: ['hub_powerbi']
+      fact_inventory:
+        +grants:
+          select: ['hub_powerbi']
+      fact_sales:
+        +grants:
+          select: ['hub_powerbi']
+      daily_stock:
+        +grants:
+          select: ['hub_powerbi']
+      monthly_sales:
+        +grants:
+          select: ['hub_powerbi']
