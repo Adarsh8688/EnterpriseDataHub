@@ -9,7 +9,7 @@ models:
       +materialized: table
       dim_customer:
         +grants:
-          select: ['hub_powerbi']
+          select: ['hub_powerbi', 'hub_status']
       dim_date:
         +grants:
           select: ['hub_powerbi']
@@ -18,13 +18,13 @@ models:
           select: ['hub_powerbi']
       dim_warehouse:
         +grants:
-          select: ['hub_powerbi']
+          select: ['hub_powerbi', 'hub_status']
       fact_inventory:
         +grants:
-          select: ['hub_powerbi']
+          select: ['hub_powerbi', 'hub_status']
       fact_sales:
         +grants:
-          select: ['hub_powerbi']
+          select: ['hub_powerbi', 'hub_status']
       daily_stock:
         +grants:
           select: ['hub_powerbi']

@@ -2,11 +2,13 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from enterprise_datahub.analytics import router as analytics_router
 from enterprise_datahub.database import engine
 from enterprise_datahub.quality_api import router
 
 app = FastAPI(title="EnterpriseDataHub", version="0.1.0")
 app.include_router(router)
+app.include_router(analytics_router)
 
 
 @app.get("/health")
@@ -21,6 +23,6 @@ def ready() -> dict[str, str]:
             revision = connection.scalar(text("SELECT version_num FROM public.alembic_version"))
     except SQLAlchemyError:
         raise HTTPException(503, detail={"code": "warehouse_unavailable"}) from None
-    if revision != "0010":
+    if revision != "0011":
         raise HTTPException(503, detail={"code": "migration_pending"})
     return {"status": "ready", "revision": revision}

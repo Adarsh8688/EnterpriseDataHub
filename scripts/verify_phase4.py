@@ -55,7 +55,7 @@ def main() -> None:
         with urlopen(f"http://127.0.0.1:{args.port}/{path}", timeout=10) as response:
             return json.load(response)
 
-    if get("ready") != {"status": "ready", "revision": "0010"}:
+    if get("ready") != {"status": "ready", "revision": "0011"}:
         raise RuntimeError("Unexpected warehouse readiness")
     feeds = {"erp_sales", "crm_customers", "warehouse_inventory"}
     for endpoint, field in (("summary", "failed_checks"), ("incidents", "open_incidents"),
