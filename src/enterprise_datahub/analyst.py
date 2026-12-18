@@ -1,13 +1,20 @@
 """Internal question endpoint. Accept no SQL, role, or report parameters."""
+import json
+from datetime import datetime, timezone
 from decimal import Decimal
+from time import perf_counter
+from uuid import uuid4
 from typing import Any, Literal
 from unicodedata import normalize
 
 from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from enterprise_datahub.catalogue import CATALOGUE
 from enterprise_datahub.database import engine
 from enterprise_datahub.planner import plan_report
 from enterprise_datahub.sql_policy import MAX_ROWS, QueryRejected, Report, validate_report
@@ -96,17 +103,50 @@ def health() -> dict[str, str]:
     return {"status": "alive"}
 
 
+def _audit(outcome: str, report: str | None, count: int, elapsed: float) -> None:
+    event = {
+        "event": "analyst_request",
+        "event_id": str(uuid4()),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "outcome": outcome,
+        "report": report if any(item.name == report for item in CATALOGUE) else None,
+        "row_count": count,
+        "duration_ms": round(elapsed * 1000, 2),
+    }
+    try:
+        print(json.dumps(event), flush=True)
+    except OSError:
+        # A broken stdout stream must not mask a database failure.
+        pass
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Any, exc: RequestValidationError) -> JSONResponse:
+    _audit("invalid_input", None, 0, 0)
+    return JSONResponse(status_code=422, content={"detail": "invalid_input"})
+
+
 @app.post("/ask")
 def ask(request: Question) -> Answer:
-    de = _german(request)
-    plan = plan_report(request.question)
-    if plan.status != "approved" or plan.report is None:
-        return Answer(status="unsupported", message=(
-            "Diese Frage wird nicht unterstützt. Bitte ein Beispiel wählen." if de else
-            "Unsupported question. Try one of the examples."
-        ))
+    started = perf_counter()
+    outcome, name, count = "error", None, 0
     try:
-        rows = _read(plan.report)
-    except (SQLAlchemyError, QueryRejected):
-        raise HTTPException(503, detail="report_unavailable") from None
-    return _answer(plan.report.name, rows, de)
+        de = _german(request)
+        plan = plan_report(request.question)
+        if plan.status != "approved" or plan.report is None:
+            outcome = plan.status if plan.status != "approved" else "error"
+            return Answer(status="unsupported", message=(
+                "Diese Frage wird nicht unterstützt. Bitte ein Beispiel wählen." if de else
+                "Unsupported question. Try one of the examples."
+            ))
+        name = plan.report.name
+        try:
+            rows = _read(plan.report)
+        except (SQLAlchemyError, QueryRejected) as exc:
+            outcome = "policy_rejected" if isinstance(exc, QueryRejected) else "database_error"
+            raise HTTPException(503, detail="report_unavailable") from None
+        answer = _answer(name, rows, de)
+        outcome, count = answer.status, len(answer.rows)
+        return answer
+    finally:
+        _audit(outcome, name, count, perf_counter() - started)

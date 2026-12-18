@@ -147,3 +147,16 @@ Tests also check capitalization, polite prefixes and unsupported time and city
 filters. All 50 primary prompts are known examples. Their pass rate measures
 regression coverage, not accuracy on unseen language. Live dashboard tests
 check returned values and database integration.
+
+## Analyst audit events
+
+The analyst writes one JSON event to stdout per question handled, including
+validation failures. Filter Docker logs for analyst_request. Each event records
+a random event ID, UTC timestamp, outcome, catalogue report name if selected,
+returned row count and handler duration in milliseconds. Input validation
+failures use zero duration. Invalid bodies receive HTTP 422 with invalid_input.
+
+Events omit prompts, SQL, response values, exception text and user identity.
+This is best-effort operational logging. Docker log rotation and container
+removal can discard events. There is no durable audit archive or attribution
+to individual users. Other application and server logs are separate.
