@@ -1,9 +1,9 @@
 """Emit only reviewed fixtures for the post-dbt PostgreSQL CI check."""
-from enterprise_datahub.sql_policy import _REPORTS, validate_report
+from enterprise_datahub.catalogue import CATALOGUE, resolve
 
 
 def main() -> None:
-    reports = {name: validate_report(sql).sql for name, sql in _REPORTS}
+    reports = {spec.name: resolve(spec.name).sql for spec in CATALOGUE}
     print("BEGIN READ ONLY;")
     print("SET LOCAL ROLE hub_ai_reader;")
     print("SET LOCAL search_path = pg_catalog;")

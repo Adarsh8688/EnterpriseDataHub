@@ -41,3 +41,19 @@ transaction and statement timeout when adding the runtime.
 Run tests/test_sql_policy.py with pytest. After dbt, Foundation executes the
 fixed fixtures in tests/ai_reports_demo.py as hub_ai_reader on synthetic data.
 This is a CI harness only. Never feed model output to psql.
+
+## Phase 6.3 — Business metadata catalogue
+
+Run python -m enterprise_datahub.catalogue to inspect five report descriptions,
+their data sources, row grain, field meanings, units and interpretation rules.
+The selector receives metadata only. Pass an exact name and optional integer
+limit to resolve(). The SQL policy owns the query text and validates it again.
+There is no model connection or database execution in this module.
+
+For latest available stock, use stock_trend with limit 1. A single row from
+warehouse_stock would describe only one warehouse. For daily sales or product
+rankings, report the request as unsupported. These marts lack that detail.
+
+Run pytest tests/test_catalogue.py tests/test_sql_policy.py for contract tests.
+The existing Foundation post-dbt check now resolves every catalogue entry
+before running its approved SQL as hub_ai_reader on the demo warehouse.

@@ -65,3 +65,13 @@ def validate_report(candidate: str) -> Report:
         if tree == approved and body.split() == template.lower().split():
             return Report(name, f"{template} LIMIT {limit}", limit)
     raise QueryRejected("Unsupported report")
+
+
+def report_by_name(name: str, limit: int = MAX_ROWS) -> Report:
+    """Resolve an exact report identifier and enforce the same SQL policy."""
+    if type(limit) is not int or not 1 <= limit <= MAX_ROWS:
+        raise QueryRejected("Invalid row limit")
+    for key, template in _REPORTS:
+        if name == key:
+            return validate_report(f"{template} LIMIT {limit}")
+    raise QueryRejected("Unknown report")
