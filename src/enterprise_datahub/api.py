@@ -4,10 +4,12 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from enterprise_datahub.analytics import router as analytics_router
 from enterprise_datahub.database import engine
+from enterprise_datahub.operations import router as operations_router
 from enterprise_datahub.quality_api import router
 
 app = FastAPI(title="EnterpriseDataHub", version="0.1.0")
 app.include_router(router)
+app.include_router(operations_router)
 app.include_router(analytics_router)
 
 
