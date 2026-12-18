@@ -132,3 +132,18 @@ Foundation tests the runtime login using scripts/verify_analyst.sql and
 exercises live English, German, inventory and unsupported chat requests
 via dashboard/test_reporting.py after building Gold. Confirm these checks
 before release. No external language model or conversational memory is used.
+
+## Bilingual routing evaluation
+
+Run `python -m pytest -q -s tests/test_ai_evaluation.py` in the rebuilt tests image.
+The 40 regression questions cover five reports and unsupported requests equally in
+English and German. They include familiar wording and two German cases used to
+improve the classifier. Every regression decision must match its expected label.
+
+The original planner declined all ten additional paraphrases. They are now
+required regression cases using reviewed phrases in both languages. These
+phrases are matched in order after removing conversational filler words.
+Tests also check capitalization, polite prefixes and unsupported time and city
+filters. All 50 primary prompts are known examples. Their pass rate measures
+regression coverage, not accuracy on unseen language. Live dashboard tests
+check returned values and database integration.

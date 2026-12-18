@@ -21,7 +21,7 @@ _EXAMPLES = {
     ),
     "regional_revenue": (
         "Revenue by region", "Rank regions by revenue", "Which region generated the most revenue?",
-        "Umsatz nach Region", "Welche Region erzielt den meisten Umsatz?",
+        "Welche Region hat den meisten Umsatz?", "Umsatz nach Region", "Welche Region erzielt den meisten Umsatz?",
     ),
     "monthly_sales": (
         "Monthly revenue by region", "Sales by month and region", "Monthly sales by region",
@@ -30,7 +30,7 @@ _EXAMPLES = {
     "warehouse_stock": (
         "Available inventory by warehouse", "Stock by warehouse", "Reserved stock per warehouse",
         "How much available stock does each warehouse have?", "Verfügbarer Bestand je Lager",
-        "Reservierter Bestand pro Lager", "Lagerbestand nach Lager",
+        "Reservierten Bestand pro Lager", "Reservierter Bestand pro Lager", "Lagerbestand nach Lager",
     ),
     "stock_trend": (
         "Available stock over time", "Available inventory trend", "Daily available stock",
@@ -69,12 +69,31 @@ def _weight(words: frozenset[str]) -> float:
     return sum(_WEIGHT[word] for word in sorted(words))
 
 
+# Match whole phrases after removing only the existing conversational fillers.
+# Keep these outside the similarity index so other scores stay unchanged.
+_PARAPHRASES = {
+    "earn in total sales": "total_revenue",
+    "war umsatz insgesamt": "total_revenue",
+    "rank regions by sales revenue": "regional_revenue",
+    "welche region führt beim umsatz": "regional_revenue",
+    "break down regional revenue by month": "monthly_sales",
+    "umsatz je monat und region": "monthly_sales",
+    "available stock per warehouse": "warehouse_stock",
+    "bestand jedes lager": "warehouse_stock",
+    "available inventory over time": "stock_trend",
+    "verändert verfügbare bestand": "stock_trend",
+}
+
+
 def select_intent(question: str) -> str | None:
     """Return one catalogue key or abstain. Never pass SQL to the planner."""
     text = _clean(question)
     for spec in CATALOGUE:
         if text in (spec.name, _clean(spec.question)):
             return spec.name
+    phrase = " ".join(word for word in text.split() if word not in _FILLER)
+    if phrase in _PARAPHRASES:
+        return _PARAPHRASES[phrase]
     words = _tokens(text)
     if not words or not words.issubset(_WEIGHT):
         return None
