@@ -10,7 +10,7 @@ CMD ["uvicorn", "enterprise_datahub.api:app", "--host", "0.0.0.0", "--port", "80
 
 FROM runtime AS tests
 USER root
-RUN pip install --no-cache-dir ".[test,quality]"
+RUN pip install --no-cache-dir ".[test,quality,ai]"
 COPY tests tests
 USER 10001:10001
 CMD ["pytest", "-q", "-o", "cache_dir=/tmp/pytest-cache"]

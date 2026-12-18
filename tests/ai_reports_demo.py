@@ -1,9 +1,15 @@
 """Emit only reviewed fixtures for the post-dbt PostgreSQL CI check."""
-from enterprise_datahub.catalogue import CATALOGUE, resolve
+from enterprise_datahub.catalogue import CATALOGUE
+from enterprise_datahub.planner import plan_report
 
 
 def main() -> None:
-    reports = {spec.name: resolve(spec.name).sql for spec in CATALOGUE}
+    reports = {}
+    for spec in CATALOGUE:
+        plan = plan_report(spec.question)
+        if plan.report is None or plan.report.name != spec.name:
+            raise RuntimeError("Planner and catalogue disagree")
+        reports[spec.name] = plan.report.sql
     print("BEGIN READ ONLY;")
     print("SET LOCAL ROLE hub_ai_reader;")
     print("SET LOCAL search_path = pg_catalog;")

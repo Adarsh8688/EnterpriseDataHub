@@ -17,6 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+ai = ["langgraph==1.3.5"]
 quality = ["pandera[pandas]==0.26.1", "pandas==2.3.3"]
 test = ["pytest>=8,<10"]
 

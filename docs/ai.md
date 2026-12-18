@@ -57,3 +57,23 @@ rankings, report the request as unsupported. These marts lack that detail.
 Run pytest tests/test_catalogue.py tests/test_sql_policy.py for contract tests.
 The existing Foundation post-dbt check now resolves every catalogue entry
 before running its approved SQL as hub_ai_reader on the demo warehouse.
+
+## Phase 6.4 — Offline report planning
+
+Install the ai extra or use the Compose tests image. The API and ingestion
+images do not need LangGraph. No database credential or model key is needed
+for the planner. Keep external tracing disabled for private questions.
+
+    python -m enterprise_datahub.planner "What is total revenue?"
+    python -m enterprise_datahub.planner stock_trend --limit 1
+
+The graph matches an exact catalogue example or report ID, ignoring case,
+extra whitespace and a final question mark. It rejects missing or ambiguous
+matches. The policy validates the selected report and row cap before the
+graph returns SQL, grain and business interpretation rules. Each invocation
+starts fresh. Unsupported questions and invalid inputs return no report
+and the CLI exits with code 2. Arbitrary natural language is a later milestone.
+
+Only the existing CI demo executes reviewed fixtures in PostgreSQL. It now
+routes all five example questions through the graph and checks report identity.
+A plan is a preview, not a database result. Do not send CLI output to psql.
