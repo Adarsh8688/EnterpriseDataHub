@@ -8,6 +8,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from enterprise_datahub.catalogue import CATALOGUE, resolve
+from enterprise_datahub.intent import select_intent
 from enterprise_datahub.sql_policy import MAX_ROWS, QueryRejected, Report
 
 
@@ -26,21 +27,16 @@ class _State(TypedDict, total=False):
     plan: Plan
 
 
-def _normalise(value: str) -> str:
-    return " ".join(value.casefold().split()).removesuffix("?")
-
-
 def _select(state: _State) -> _State:
     question = state["question"]
     limit = state["limit"]
     if (not isinstance(question, str) or not 1 <= len(question) <= 512
             or not question.strip() or type(limit) is not int or not 1 <= limit <= MAX_ROWS):
         return {"plan": Plan("invalid_input")}
-    key = _normalise(question)
-    matches = [spec.name for spec in CATALOGUE if key in (spec.name, _normalise(spec.question))]
-    if len(matches) != 1:
+    selected = select_intent(question)
+    if selected is None:
         return {"plan": Plan("unsupported")}
-    return {"selected": matches[0]}
+    return {"selected": selected}
 
 
 def _route(state: _State) -> Literal["validate", "stop"]:

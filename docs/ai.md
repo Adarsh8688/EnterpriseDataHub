@@ -77,3 +77,30 @@ and the CLI exits with code 2. Arbitrary natural language is a later milestone.
 Only the existing CI demo executes reviewed fixtures in PostgreSQL. It now
 routes all five example questions through the graph and checks report identity.
 A plan is a preview, not a database result. Do not send CLI output to psql.
+
+## Phase 6.5 — English and German report selection
+
+The offline classifier compares a question with curated examples using
+binary term frequencies and inverse document frequency (IDF). It removes
+common filler words, normalises Unicode and requires every remaining term
+to occur in the same example. A full catalogue question or ID still works.
+For eligible examples cosine similarity reduces to the ratio of vector
+lengths. The minimum score of 0.87 and separation of 0.08 are conservative
+design choices, not measured accuracy or confidence probabilities.
+
+    python -m enterprise_datahub.planner "Wie hoch ist unser Gesamtumsatz?"
+    python -m enterprise_datahub.planner "Show me revenue by region" --limit 3
+    python -m enterprise_datahub.planner "Bitte zeige mir den Bestand pro Lager"
+
+A supported question returns a plan. The CLI does not fetch business data.
+The classifier supplies only a report ID. The catalogue and SQL policy
+still control the SQL and row cap. There is no model download, external
+inference service or new dependency. Free-form date, customer and location
+filters are outside the five reports. Unsupported questions exit with code 2.
+Word order is ignored and some paraphrases may be rejected or misclassified.
+Show the selected report and grain to users before interpreting results.
+German questions currently share the English report descriptions.
+
+Run pytest tests/test_intent.py for bilingual and rejection examples.
+The post-dbt integration harness requires identical English and German
+plans for every catalogue entry before emitting the five SQL fixtures.

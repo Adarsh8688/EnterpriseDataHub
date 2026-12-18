@@ -1,5 +1,6 @@
 """Emit only reviewed fixtures for the post-dbt PostgreSQL CI check."""
 from enterprise_datahub.catalogue import CATALOGUE
+from enterprise_datahub.intent import GERMAN
 from enterprise_datahub.planner import plan_report
 
 
@@ -9,6 +10,8 @@ def main() -> None:
         plan = plan_report(spec.question)
         if plan.report is None or plan.report.name != spec.name:
             raise RuntimeError("Planner and catalogue disagree")
+        if plan_report(GERMAN[spec.name]) != plan:
+            raise RuntimeError("English and German plans disagree")
         reports[spec.name] = plan.report.sql
     print("BEGIN READ ONLY;")
     print("SET LOCAL ROLE hub_ai_reader;")
