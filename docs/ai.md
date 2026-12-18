@@ -18,3 +18,26 @@ the model administrative database credentials.
 
 For rollback restore the prior dbt configuration and application alongside
 the downgrade to 0011. No business tables are dropped by this migration.
+
+## Phase 6.2 — Reviewed SQL reports
+
+The validator accepts five fixed query shapes defined in sql_policy.py.
+They cover total revenue, regional rankings, monthly sales, stock per
+warehouse and daily available units. Stock stays separated by snapshot date.
+The initial policy accepts case changes and repeated whitespace, plus an
+optional trailing LIMIT from 1 to 100. It rejects semicolons and comments.
+
+Example input
+
+    SELECT SUM(revenue_eur) AS revenue_eur FROM gold.monthly_sales
+
+SQLGlot parses PostgreSQL syntax. The policy compares the complete tree and
+template text. Only the canonical Report.sql is suitable for the future
+executor. Never execute candidate text or use a fallback on rejection.
+The current module makes no connections and exposes no HTTP endpoint.
+The row cap does not bound scan cost. Retain the restricted role, read-only
+transaction and statement timeout when adding the runtime.
+
+Run tests/test_sql_policy.py with pytest. After dbt, Foundation executes the
+fixed fixtures in tests/ai_reports_demo.py as hub_ai_reader on synthetic data.
+This is a CI harness only. Never feed model output to psql.

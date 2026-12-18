@@ -47,6 +47,10 @@ jobs:
         run: docker compose -f docker-compose.yml -f compose.streamlit.yaml run --build --rm -T dashboard python -m unittest -v test_reporting
       - name: Verify aggregate-only AI permissions
         run: docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres -d enterprisehub < scripts/verify_ai.sql
+      - name: Execute reviewed reports as the restricted role
+        run: |
+          docker compose --profile test run --rm -T --no-deps tests python tests/ai_reports_demo.py > "$RUNNER_TEMP/ai_reports.sql"
+          docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U postgres -d enterprisehub < "$RUNNER_TEMP/ai_reports.sql"
       - name: Check reporting permissions after dbt materialization
         run: |
           export PGPASSWORD="$POWERBI_PASSWORD"
