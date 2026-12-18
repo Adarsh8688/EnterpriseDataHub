@@ -23,6 +23,6 @@ def ready() -> dict[str, str]:
             revision = connection.scalar(text("SELECT version_num FROM public.alembic_version"))
     except SQLAlchemyError:
         raise HTTPException(503, detail={"code": "warehouse_unavailable"}) from None
-    if revision != "0011":
+    if revision != "0012":
         raise HTTPException(503, detail={"code": "migration_pending"})
     return {"status": "ready", "revision": revision}

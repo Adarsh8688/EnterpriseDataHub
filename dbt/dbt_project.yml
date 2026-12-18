@@ -27,7 +27,7 @@ models:
           select: ['hub_powerbi', 'hub_status']
       daily_stock:
         +grants:
-          select: ['hub_powerbi']
+          select: ['hub_powerbi', 'hub_ai_reader']
       monthly_sales:
         +grants:
-          select: ['hub_powerbi']
+          select: ['hub_powerbi', 'hub_ai_reader']

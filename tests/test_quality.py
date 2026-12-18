@@ -12,7 +12,7 @@ from enterprise_datahub.database import engine
 
 def test_previous_revision_is_pending(monkeypatch: pytest.MonkeyPatch) -> None:
     db = MagicMock()
-    db.connect.return_value.__enter__.return_value.scalar.return_value = "0009"
+    db.connect.return_value.__enter__.return_value.scalar.return_value = "0011"
     monkeypatch.setattr(api, "engine", lambda: db)
     with pytest.raises(HTTPException) as error:
         api.ready()
