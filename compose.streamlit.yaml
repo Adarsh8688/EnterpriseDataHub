@@ -1,8 +1,23 @@
 services:
+  analyst:
+    build: {context: ., target: analyst}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    environment:
+      DB_USER: hub_ai_runtime
+      DB_PASSWORD: ${AI_PASSWORD:?Run scripts/configure.py}
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health',timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
   dashboard:
     build: ./dashboard
     depends_on:
       api: {condition: service_healthy}
+      analyst: {condition: service_healthy}
     ports: ["127.0.0.1:${HUB_DASHBOARD_PORT:-18501}:8501"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

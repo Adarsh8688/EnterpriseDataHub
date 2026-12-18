@@ -11,6 +11,7 @@ jobs:
       - name: Generate ephemeral database credentials
         run: |
           echo "WAREHOUSE_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "AI_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "STATUS_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "INGEST_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "POWERBI_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
@@ -43,6 +44,12 @@ jobs:
           docker compose --profile analytics run --build --rm dbt build --vars '{verify_demo: true}'
       - name: Reconcile analytics against demo Gold data
         run: docker compose --profile test run --rm -T tests python -m pytest -q -o cache_dir=/tmp/pytest-cache tests/analytics_demo.py
+      - name: Start restricted report service
+        run: docker compose -f docker-compose.yml -f compose.streamlit.yaml up --build --wait analyst
+      - name: Check restricted analyst login
+        run: |
+          export PGPASSWORD="$AI_PASSWORD"
+          docker compose exec -T -e PGPASSWORD db psql -X -w -v ON_ERROR_STOP=1 -h db -U hub_ai_runtime -d enterprisehub < scripts/verify_analyst.sql
       - name: Test Streamlit reports against the analytics API
         run: docker compose -f docker-compose.yml -f compose.streamlit.yaml run --build --rm -T dashboard python -m unittest -v test_reporting
       - name: Verify aggregate-only AI permissions
@@ -74,9 +81,9 @@ jobs:
         run: |
           revision=$(docker compose exec -T db psql -X -At -v ON_ERROR_STOP=1 -U postgres -d enterprisehub -c 'SELECT version_num FROM public.alembic_version')
           test -n "$revision"
-          docker compose --profile ingestion down
+          docker compose -f docker-compose.yml -f compose.streamlit.yaml --profile ingestion down
           docker compose up --wait api
           curl --fail --silent --show-error http://127.0.0.1:58001/ready |
             jq -e --arg expected "$revision" '.status == "ready" and .revision == $expected'
       - if: always()
-        run: docker compose --profile ingestion down --volumes
+        run: docker compose -f docker-compose.yml -f compose.streamlit.yaml --profile ingestion down --volumes

@@ -36,7 +36,7 @@ def warehouse_check() -> None:
             if identity != ("enterprisehub", "hub_status", "on", False, False, False):
                 raise RuntimeError("Unexpected warehouse identity or permissions")
             revision = conn.execute("SELECT version_num FROM public.alembic_version").fetchone()
-            if revision != ("0012",):
+            if revision != ("0013",):
                 raise RuntimeError("Warehouse migration mismatch")
             sources = conn.execute("SELECT source FROM platform.quality_monitor").fetchall()
             expected = {"crm_customers", "erp_sales", "warehouse_inventory"}

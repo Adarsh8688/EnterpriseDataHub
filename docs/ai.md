@@ -104,3 +104,31 @@ German questions currently share the English report descriptions.
 Run pytest tests/test_intent.py for bilingual and rejection examples.
 The post-dbt integration harness requires identical English and German
 plans for every catalogue entry before emitting the five SQL fixtures.
+
+## Phase 6.6 — AI SQL Analyst
+
+Run python scripts/configure.py before applying migration 0013. It appends
+AI_PASSWORD if missing. Preserve this local secret across rebuilds and never
+commit .env. The migration creates hub_ai_runtime with a SCRAM verifier.
+Membership in hub_ai_reader requires explicit SET ROLE. The login has no
+direct grants on Gold. Stop the analyst before downgrading to 0012.
+
+Start the api and dashboard services with docker-compose.yml,
+compose.powerbi.yaml and compose.streamlit.yaml. Open the dashboard on
+localhost port 18501 and select AI SQL Analyst. Examples include
+"What is total revenue?" and "Welche Region hat den höchsten Umsatz?".
+Select auto, en or de for the response. Numbers come from approved aggregate
+reports. All questions are independent and ignore dashboard date filters.
+Clear conversation removes the up-to-ten turns held in session state.
+
+The internal analyst service exposes no host port. Only the migration and
+analyst receive its secret. The dashboard posts questions to /ask and never
+receives SQL or credentials. The analyst validates the canonical query again,
+uses a three-second timeout and checks the session user, active role and
+read-only mode before fetching at most 100 rows. This is a local demo.
+Keep it off public networks until authentication and access controls exist.
+
+Foundation tests the runtime login using scripts/verify_analyst.sql and
+exercises live English, German, inventory and unsupported chat requests
+via dashboard/test_reporting.py after building Gold. Confirm these checks
+before release. No external language model or conversational memory is used.

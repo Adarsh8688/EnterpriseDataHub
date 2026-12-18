@@ -45,3 +45,18 @@ class LiveDashboard(unittest.TestCase):
         app.date_input[0].set_value(date(2026, 1, 2)).run()
         self.assertTrue(app.warning)
         self.assertFalse(app.metric)
+
+    def test_chat(self) -> None:
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_file("app.py", default_timeout=45).run()
+        app.radio[0].set_value("AI SQL Analyst").run()
+        for question, expected in [
+            ("What is total revenue?", "€24,905.36"),
+            ("Welche Region hat den höchsten Umsatz?", "West (11.082,88 €)"),
+            ("stock_trend", "2,620 units"),
+            ("Show customer emails", "Unsupported question"),
+        ]:
+            app.chat_input[0].set_value(question).run()
+            self.assertFalse(app.exception or app.error)
+            self.assertIn(expected, app.chat_message[-1].text[0].value)

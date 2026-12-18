@@ -22,6 +22,7 @@ services:
     command: ["alembic", "upgrade", "head"]
     environment:
       DB_USER: postgres
+      AI_PASSWORD: ${AI_PASSWORD:?Run scripts/configure.py}
       POWERBI_PASSWORD: ${POWERBI_PASSWORD:?Run scripts/configure.py}
       DBT_PASSWORD: ${DBT_PASSWORD:?Run scripts/configure.py}
       INGEST_PASSWORD: ${INGEST_PASSWORD:?Run scripts/configure.py}

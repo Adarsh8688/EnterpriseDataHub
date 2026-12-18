@@ -8,6 +8,12 @@ COPY alembic.ini .
 USER 10001:10001
 CMD ["uvicorn", "enterprise_datahub.api:app", "--host", "0.0.0.0", "--port", "8000"]
 
+FROM runtime AS analyst
+USER root
+RUN pip install --no-cache-dir ".[ai]" && pip check
+USER 10001:10001
+CMD ["uvicorn", "enterprise_datahub.analyst:app", "--host", "0.0.0.0", "--port", "8000"]
+
 FROM runtime AS tests
 USER root
 RUN pip install --no-cache-dir ".[test,quality,ai]"
