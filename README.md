@@ -158,3 +158,6 @@ for individual loader and replay commands.
 
 See [deployment and recovery checks](docs/release-checks.md) for the CI runs,
 retry criteria and steps to investigate a failed daily load.
+
+[Follow the four-minute portfolio walkthrough](docs/walkthrough.md) to trace sales
+and inventory from ingestion to a bilingual report and check the results.
