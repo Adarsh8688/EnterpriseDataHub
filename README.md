@@ -9,7 +9,7 @@ It combines ERP invoice lines, paginated CRM events and warehouse spreadsheets
 in PostgreSQL. Power BI, Streamlit and a bilingual SQL analyst use the same
 dbt reporting tables.
 
-[Architecture diagrams](docs/architecture.md) · [Run the demo](#run-the-demo) · [Data quality](docs/quality.md) · [AI analyst](docs/ai.md) · [Readiness checks](docs/readiness.md)
+[Architecture diagrams](docs/architecture.md) · [Run the demo](#run-the-demo) · [Data quality](docs/quality.md) · [AI analyst](docs/ai.md) · [Readiness checks](docs/readiness.md) | [Sales benchmark](docs/benchmark.md)
 
 <!-- edh-start -->
 ## Dashboard gallery
@@ -85,6 +85,14 @@ flowchart TD
 - **Governed reporting.** [Power BI](docs/powerbi.md) reads eight Gold tables. [Streamlit](docs/streamlit.md) calls internal HTTP services. The [access check](docs/governance.md) verifies database permissions after the build.
 - **Bilingual analyst.** LangGraph routes questions to five reviewed reports. SQLGlot validates the SQL before a read-only query runs. The [50-question evaluation](tests/test_ai_evaluation.py) checks known phrasing and refusals. It does not measure accuracy on unseen questions.
 - **Operations.** [Monitoring](docs/operations.md) separates active incidents from historical failures and distinguishes an unchanged CRM poll from missing quality evidence.
+
+## Sales query performance
+
+In a [local PostgreSQL 16.15 simulation](docs/benchmark.md), grouping
+120,000 synthetic invoice lines by month and region took **84.065 ms
+at the median** and **113.944 ms at p95** over 30 measured queries.
+All 90 queries across three dataset sizes matched independent Python totals.
+The timings cover the database query, excluding ingestion and dashboard rendering.
 
 ## Run the demo
 
