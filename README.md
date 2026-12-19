@@ -155,3 +155,6 @@ demo. The latest run was manual. That result does not establish a successful
 timer-triggered run or a fresh installation. See the [release criteria](docs/requirements.md#phase-acceptance)
 for the remaining evidence and [earlier development notes](https://github.com/Adarsh8688/EnterpriseDataHub/blob/3af9b318970dd5dad2d85e6a162d42cade7b18df/README.md)
 for individual loader and replay commands.
+
+See [deployment and recovery checks](docs/release-checks.md) for the CI runs,
+retry criteria and steps to investigate a failed daily load.
