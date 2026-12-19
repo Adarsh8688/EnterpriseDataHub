@@ -11,6 +11,38 @@ dbt reporting tables.
 
 [Architecture diagrams](docs/architecture.md) · [Run the demo](#run-the-demo) · [Data quality](docs/quality.md) · [AI analyst](docs/ai.md) · [Readiness checks](docs/readiness.md)
 
+<!-- edh-start -->
+## Dashboard gallery
+
+![Power BI - Executive overview](docs/screenshots/powerbi-overview.png)
+
+<details>
+<summary>View more screenshots</summary>
+
+![Power BI - Sales performance](docs/screenshots/powerbi-sales.png)
+
+![Power BI - Inventory and warehouse analytics](docs/screenshots/powerbi-inventory.png)
+
+![Streamlit - Executive overview](docs/screenshots/streamlit-overview.png)
+
+![Streamlit - Daily revenue and available stock over time](docs/screenshots/streamlit-trends.png)
+
+![Streamlit - Sales performance and customer metrics](docs/screenshots/streamlit-sales.png)
+
+![Streamlit - Revenue by region and top products](docs/screenshots/streamlit-rankings.png)
+
+![Streamlit - Stock levels in Berlin and Hamburg](docs/screenshots/streamlit-inventory.png)
+
+![Ask DataHub AI - Total revenue in English](docs/screenshots/analyst-en.png)
+
+![Ask DataHub AI - Regional ranking in German and language options](docs/screenshots/analyst.png)
+
+![Airflow - Successful edh_ingest run with six tasks](docs/screenshots/airflow.png)
+
+</details>
+
+<!-- edh-end -->
+
 ## Explore the demo
 
 The sample covers four sales days and two stock snapshots in January 2026.
@@ -28,7 +60,7 @@ Available stock fell by **826 units**. On 2 January the warehouses held
 latest snapshot in the selected range. Summing both days would double-count
 stock carried over from one day to the next.
 
-Try **Welche Region hat den höchsten Umsatz?** in the AI SQL Analyst.
+Try **Welche Region hat den höchsten Umsatz?** in **Ask DataHub AI**.
 It should rank West first. Then try **Show customer emails**. The analyst
 should decline the request without running a database query.
 

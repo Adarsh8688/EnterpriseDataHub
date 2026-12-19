@@ -1,6 +1,7 @@
 import unittest
 from datetime import date
 
+from chat import AI_NAME
 from reporting import chart_spec, money, query
 
 
@@ -50,7 +51,8 @@ class LiveDashboard(unittest.TestCase):
         from streamlit.testing.v1 import AppTest
 
         app = AppTest.from_file("app.py", default_timeout=45).run()
-        app.radio[0].set_value("AI SQL Analyst").run()
+        app.radio[0].set_value(AI_NAME).run()
+        self.assertEqual(app.title[0].value, AI_NAME)
         for question, expected in [
             ("What is total revenue?", "€24,905.36"),
             ("Welche Region hat den höchsten Umsatz?", "West (11.082,88 €)"),

@@ -3,14 +3,13 @@ from decimal import Decimal
 
 import streamlit as st
 
+from chat import AI_NAME, render_chat
 from reporting import chart_spec, fetch, money, query
 
 st.set_page_config(page_title="EnterpriseDataHub", layout="wide")
 st.sidebar.title("EnterpriseDataHub")
-page = st.sidebar.radio("Report", ["Executive overview", "Sales performance", "Inventory", "AI SQL Analyst"])
-if page == "AI SQL Analyst":
-    from chat import render_chat
-
+page = st.sidebar.radio("Report", ["Executive overview", "Sales performance", "Inventory", AI_NAME])
+if page == AI_NAME:
     render_chat()
     st.stop()
 start: date | None = st.sidebar.date_input("From", value=None, format="DD/MM/YYYY")

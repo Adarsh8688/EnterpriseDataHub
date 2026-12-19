@@ -5,6 +5,8 @@ from urllib.request import Request, urlopen
 
 import streamlit as st
 
+AI_NAME = "✦ Ask **DataHub AI**"
+
 
 def _ask(question: str, language: str) -> dict:
     payload = json.dumps({"question": question, "language": language}).encode()
@@ -26,7 +28,7 @@ def _table(rows: list[dict]) -> str:
 
 
 def render_chat() -> None:
-    st.title("AI SQL Analyst")
+    st.title(AI_NAME)
     st.caption("Five approved Gold reports · All recorded dates · Each question stands alone")
     language = st.sidebar.selectbox("Answer language", ["auto", "en", "de"],
                                     format_func={"auto": "Automatic", "en": "English", "de": "Deutsch"}.get)
